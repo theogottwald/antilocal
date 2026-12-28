@@ -1,0 +1,7 @@
+dist/
+Distribution/
+config/certs/
+config/data/
+*.exe
+*.zip
+*.log

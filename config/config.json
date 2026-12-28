@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "server": {
+    "host": "127.0.0.1",
+    "port": 24180,
+    "readTimeoutSec": 60,
+    "writeTimeoutSec": 600,
+    "upstreamTimeoutSec": 300,
+    "logPrompts": false
+  },
+  "providers": [
+    {
+      "id": "local-8080",
+      "name": "Local LLM (:8080)",
+      "enabled": true,
+      "api": "openai-compatible",
+      "baseUrl": "http://127.0.0.1:8080/v1",
+      "auth": "none",
+      "apiKey": "",
+      "source": "local",
+      "models": [
+        {
+          "id": "autodetect",
+          "alias": "autodetect-model",
+          "name": "Autodetect Model",
+          "enabled": true,
+          "inputs": [
+            "text"
+          ],
+          "reasoning": false,
+          "thinking": {
+            "mode": "off",
+            "efforts": [],
+            "defaultLevel": ""
+          },
+          "contextWindow": 262144,
+          "maxTokens": 32768,
+          "defaultMaxOut": 8192,
+          "supportsTools": true
+        }
+      ]
+    }
+  ],
+  "routing": {
+    "defaultModel": "",
+    "tierMap": {
+      "flash": "",
+      "flash_lite": "",
+      "pro": ""
+    },
+    "subagentRoutes": {},
+    "subagentRoutingEnabled": false,
+    "backgroundGuard": false,
+    "backgroundModel": "",
+    "backgroundEffort": "minimal",
+    "multimodalAutoRoute": false,
+    "multimodalModel": "",
+    "fallbackEnabled": false,
+    "fallbackOrder": [],
+    "promptCacheControl": true
+  },
+  "guardrails": {
+    "maxRequestsPerMinute": 120,
+    "maxConcurrent": 12,
+    "breakerFailureLimit": 5,
+    "breakerCooldownSec": 30,
+    "maxRetries": 1
+  },
+  "antigravity": {
+    "settingsPath": "",
+    "exposeTierAliases": false,
+    "modelPrefix": "",
+    "unlockOrchestrator": false
+  },
+  "update": {
+    "mode": "off",
+    "checkIntervalHours": 6
+  }
+}
