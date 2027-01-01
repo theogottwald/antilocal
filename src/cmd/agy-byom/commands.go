@@ -420,6 +420,13 @@ func cmdAddProvider(args []string) error {
 		}
 	}
 
+	// Match each requested model against the preset's curated specs so
+	// explicit --model choices keep their context, modalities, and thinking.
+	presetModelsByID := make(map[string]config.ModelConfig, len(p.DefaultModels))
+	for _, pm := range p.DefaultModels {
+		presetModelsByID[pm.ID] = pm
+	}
+
 	var models []config.ModelConfig
 	parts := strings.Split(modelRaw, ",")
 	for _, rawID := range parts {
@@ -458,10 +465,34 @@ func cmdAddProvider(args []string) error {
 			SupportsTools: true,
 			Roles:         roles,
 		}
-		if !modelSupplied && len(presetModel.Inputs) > 0 {
+		if spec, ok := presetModelsByID[mid]; ok {
+			if spec.Name != "" {
+				mc.Name = spec.Name
+			}
+			if len(spec.Inputs) > 0 {
+				mc.Inputs = append([]string(nil), spec.Inputs...)
+			}
+			if spec.ContextWindow > 0 && *ctxWindowFlag <= 0 {
+				mc.ContextWindow = spec.ContextWindow
+			}
+			if spec.MaxTokens > 0 && *maxTokFlag <= 0 {
+				mc.MaxTokens = spec.MaxTokens
+				mc.DefaultMaxOut = min(16384, mc.MaxTokens)
+			}
+			if spec.Reasoning {
+				mc.Reasoning = true
+			}
+			if spec.Thinking.Mode != "" || len(spec.Thinking.Efforts) > 0 || spec.Thinking.DefaultLevel != "" {
+				mc.Thinking = spec.Thinking
+			}
+			if spec.PreserveReasoning {
+				mc.PreserveReasoning = true
+			}
+		}
+		if !modelSupplied && len(presetModel.Inputs) > 0 && len(presetModelsByID) == 0 {
 			mc.Inputs = append([]string(nil), presetModel.Inputs...)
 		}
-		if mc.Reasoning {
+		if mc.Reasoning && mc.Thinking.Mode == "" {
 			mc.Thinking = config.ThinkingConfig{
 				Mode:         "anthropic-adaptive",
 				Efforts:      []string{"low", "medium", "high"},

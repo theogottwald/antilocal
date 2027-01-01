@@ -46,6 +46,33 @@ func TestPresetsEndpointListsExistingAndNewProviders(t *testing.T) {
 	}
 }
 
+func TestPresetsIncludeAgnesAndMiniMaxOpenAI(t *testing.T) {
+	presets := config.ProviderPresets()
+	if got := presets["agnes-ai"]; got.BaseURL != "https://apihub.agnes-ai.com/v1" || got.API != "openai-compatible" || got.AuthType != "bearer" || len(got.DefaultModels) != 0 {
+		t.Fatalf("agnes-ai preset = %+v", got)
+	}
+	if got := presets["minimax-openai"]; got.BaseURL != "https://api.minimax.io/v1" || got.API != "openai-compatible" || got.AuthType != "bearer" || len(got.DefaultModels) != 2 || got.DefaultModels[0].ID != "MiniMax-M4" || got.DefaultModels[1].ID != "MiniMax-M3.1-Flash" {
+		t.Fatalf("minimax-openai preset = %+v", got)
+	}
+	for _, model := range presets["minimax-openai"].DefaultModels {
+		if model.ContextWindow != 1000000 || !model.Reasoning || model.Thinking.Mode != "anthropic-adaptive" || model.Thinking.DefaultLevel != "max" || len(model.Thinking.Efforts) != 5 || model.Thinking.Efforts[0] != "low" || model.Thinking.Efforts[4] != "max" {
+			t.Fatalf("unexpected MiniMax model spec: %+v", model)
+		}
+		if !model.SupportsMedia("text") || !model.SupportsMedia("image") || !model.SupportsMedia("video") {
+			t.Fatalf("MiniMax models should be text/image/video: %+v", model)
+		}
+	}
+	if got := presets["minimax"]; got.API != "anthropic-messages" {
+		t.Fatalf("minimax anthropic preset changed: %+v", got)
+	}
+	if got := presets["zai"]; got.BaseURL != "https://api.z.ai/api/paas/v4" || len(got.DefaultModels) != 1 || got.DefaultModels[0].ID != "glm-5.4" {
+		t.Fatalf("zai preset = %+v", got)
+	}
+	if got := presets["deepseek"]; got.BaseURL != "https://api.deepseek.com/v1" || len(got.DefaultModels) != 1 || got.DefaultModels[0].ID != "deepseek-chat" {
+		t.Fatalf("deepseek preset = %+v", got)
+	}
+}
+
 func TestResolveActionProviderExpandsWorkersAccountID(t *testing.T) {
 	cfg := config.DefaultConfig()
 	req := providerActionReq{ProviderID: "workers-ai", API: "openai-compatible", AuthType: "bearer", BaseURL: "https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1", AccountID: "account123"}

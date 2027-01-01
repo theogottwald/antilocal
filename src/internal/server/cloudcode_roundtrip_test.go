@@ -125,7 +125,9 @@ func TestCatalogRoundTripsCaseDistinctAndSameProviderDuplicates(t *testing.T) {
 }
 
 func TestInjectBYOMReplacesOnlyPlannedKeys(t *testing.T) {
-	for _, grouped := range []bool{false, true} {
+	// Reasoning models with >1 effort always render as a group now, so only
+	// the grouped shape is produced; the former "flat catalog" branch is gone.
+	for _, grouped := range []bool{true} {
 		t.Run(fmt.Sprintf("grouped-%t", grouped), func(t *testing.T) {
 			cfg := config.DefaultConfig()
 			cfg.Antigravity.UnlockOrchestrator = false
@@ -310,7 +312,12 @@ func TestCatalogCapacityRespectsOccupiedSlots(t *testing.T) {
 func TestOwnedM1650CleanupAndOutOfRangePreservation(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Antigravity.UnlockOrchestrator = false
-	cfg.Providers = []config.ProviderConfig{{ID: "p", Enabled: true, Models: []config.ModelConfig{{ID: "foo", Alias: "foo", Enabled: false}}}}
+	// A disabled stale row (byom/foo) must be cleaned up as long as at least one
+	// live model exists; an unrelated foreign row must survive untouched.
+	cfg.Providers = []config.ProviderConfig{{ID: "p", Enabled: true, Models: []config.ModelConfig{
+		{ID: "foo", Alias: "foo", Enabled: false},
+		{ID: "live", Alias: "live", Enabled: true},
+	}}}
 	rows := map[string]any{
 		"byom/foo":     map[string]any{"model": "MODEL_PLACEHOLDER_M1650", "modelUrl": "gemini-api://foo", "displayName": "Stale BYOM"},
 		"byom/foreign": map[string]any{"model": "MODEL_PLACEHOLDER_M1651", "modelUrl": "models/gemini-4-neon-high", "displayName": "Foreign"},

@@ -162,14 +162,26 @@ func TestFlatReasoningFallbackEffortNeverDropsModel(t *testing.T) {
 			cfg.Providers = []config.ProviderConfig{{
 				ID: "p", Name: "P", Enabled: true, Models: []config.ModelConfig{tc.model},
 			}}
-			// Flat catalog (no groupedModels).
+			// Flat catalog (no groupedModels): single-effort models stay flat;
+			// multi-effort models now render as a group with one row per effort.
 			doc := map[string]any{"models": map[string]any{}}
 			InjectBYOMModelsIntoCatalog(doc, cfg)
 
 			modelsMap := doc["models"].(map[string]any)
-			entry, ok := modelsMap["byom/"+tc.model.Alias].(map[string]any)
+			key := "byom/" + tc.model.Alias
+			if len(tc.model.Thinking.Efforts) > 1 {
+				// Grouped: the row carries the effort suffix and the default
+				// selection (first valid effort) leads agentModelSorts.
+				key = key + "-" + effortFromURL(tc.wantURL)
+				sorts, _ := doc["agentModelSorts"].([]any)
+				ids := sorts[0].(map[string]any)["groups"].([]any)[0].(map[string]any)["modelIds"].([]any)
+				if ids[0] != key {
+					t.Fatalf("default grouped row = %v, want %v (must not drop model)", ids[0], key)
+				}
+			}
+			entry, ok := modelsMap[key].(map[string]any)
 			if !ok {
-				t.Fatalf("flat reasoning model %q disappeared from picker: %+v", tc.model.Alias, modelsMap)
+				t.Fatalf("reasoning model %q disappeared from picker: %+v", key, modelsMap)
 			}
 			if entry["modelUrl"] != tc.wantURL {
 				t.Fatalf("modelUrl = %v, want %v", entry["modelUrl"], tc.wantURL)
@@ -182,4 +194,13 @@ func TestFlatReasoningFallbackEffortNeverDropsModel(t *testing.T) {
 			}
 		})
 	}
+}
+
+// effortFromURL extracts the @effort suffix from a gemini-api:// catalog URL.
+func effortFromURL(raw string) string {
+	at := strings.LastIndex(raw, "@")
+	if at < 0 {
+		return ""
+	}
+	return raw[at+1:]
 }

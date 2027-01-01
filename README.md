@@ -1,4 +1,4 @@
-# AntiLocal `v1.0.0`
+# AntiLocal `v1.5.14`
 
 **100% Freeware & Open-Source (MIT) Local-Model Gateway for Google Antigravity.**  
 Zero external Go dependencies · Authenticode-signed Windows binary · Zero Windows Registry edits · Live `:8080` **`Autodetect Model`** slot (`256K–1M+` context).
@@ -18,13 +18,17 @@ Zero external Go dependencies · Authenticode-signed Windows binary · Zero Wind
 - **Hot-Swap Models Mid-Session:** Load a different model on port `8080` and your very next prompt in Antigravity routes to the new model automatically — with telemetry/usage logged under the real loaded model ID.
 - **Switch Cleanly With Gemini:** Switch between `Autodetect Model` and native Google Gemini models anytime without corrupting thought signatures.
 - **Audited & Zero-Dependency Build:** Built strictly from Go 1.26 standard library (`go.mod` has zero external `require` packages) based on [`minhdevtry/agy-byom`](https://github.com/minhdevtry/agy-byom) (`13d29ea`, MIT License), and Authenticode-signed for Windows.
+- **Per-Model Vision Capabilities:** The shipped `config\config.json` declares each model's real input modalities, live-verified against every upstream (2027-01-01). Image inputs are enabled only for models that accept `image_url` blocks — `MiniMax-M4`, `MiniMax-M3.1-Flash`, `DeepSeek-Flash`, the Agnes `3.x` family, the Kimi `k3` family, and `glm-5.4` / `glm-5.3-flash`. `glm-5.3` and `IFM/K2-Horizon` are text-only; `video` is not advertised until the `video_url` translation is verified.
 - **100% Isolated & Reversible:** All config, local loopback TLS certificates, and telemetry stay inside `.\config\`. Close the gateway window (`Ctrl+C`) and Antigravity launches directly against Google again.
 
 ### Quick Start (Windows)
 1. Start your local OpenAI-compatible server on `http://127.0.0.1:8080`.
 2. Double-click or run **`start-gateway-safe.cmd`** (leave this console window open; press `Ctrl+C` to stop).
 3. Close any open Antigravity windows, then run **`launch-antigravity-local.cmd`**.
-4. Select **`Autodetect Model`** in Antigravity's model picker.
+4. Select **`Autodetect Model`** (or any configured BYOM/cloud model) in Antigravity's model picker.
+
+### Full Model Picker Menu (Live Screenshot)
+![AntiLocal Full Model Picker Menu in Google Antigravity](Screenshots/model-picker-menu.webp)
 
 ---
 
@@ -39,6 +43,7 @@ Zero external Go dependencies · Authenticode-signed Windows binary · Zero Wind
 - **Modellwechsel im laufenden Betrieb:** Sobald du ein anderes Modell auf Port `8080` lädst, nutzt bereits die nächste Nachricht das neue Modell — inklusive sauber getrennter Nutzungsstatistik pro Modell.
 - **Nahtloser Wechsel mit Gemini:** Zwischen `Autodetect Model` und nativen Google-Gemini-Modellen kann jederzeit gewechselt werden.
 - **Auditiert & ohne Fremdpakete:** Kompiliert ausschließlich mit der Go-1.26-Standardbibliothek (keine externen Module in `go.mod`) auf Basis von [`minhdevtry/agy-byom`](https://github.com/minhdevtry/agy-byom) (MIT-Lizenz) und digital signiert für Windows.
+- **Pro Modell geprüfte Bild-Eingaben:** Die mitgelieferte `config\config.json` deklariert für jedes Modell die realen Eingabe-Modalitäten (live gegen alle Upstreams geprüft, 2027-01-01). Bild-Eingaben sind nur für Modelle aktiviert, die `image_url`-Blöcke akzeptieren — `MiniMax-M4`, `MiniMax-M3.1-Flash`, `DeepSeek-Flash`, die Agnes-`3.x`-Familie, die Kimi-`k3`-Familie sowie `glm-5.4` / `glm-5.3-flash`. `glm-5.3` und `IFM/K2-Horizon` sind text-only; `video` wird erst ausgeschrieben, wenn die `video_url`-Übersetzung geprüft ist.
 - **Vollständig isoliert:** Konfiguration, lokale Zertifikate und Telemetrie bleiben im Ordner `.\config\`. Gateway per `Strg+C` schließen genügt.
 
 ### Schnellstart (Windows)

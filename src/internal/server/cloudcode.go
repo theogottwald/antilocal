@@ -427,6 +427,21 @@ type catalogModelPlan struct {
 	wireID   string
 	levels   []thinkingLevelSpec
 	grouped  bool
+	// skipFlat hides this plan from the flat picker list (it is rendered
+	// inside another row's group instead).
+	skipFlat bool
+	// contextGroup, when non-nil, pairs this 1M model with its 512K companion
+	// so the picker renders one row with a 1M/512K sub-column (3rd level =
+	// thinking effort). Only set when grouped is true.
+	contextGroup *contextGroupPlan
+}
+
+// contextGroupPlan holds the paired rows of one context-window picker group.
+type contextGroupPlan struct {
+	primary       config.ModelConfig // the 1M row (same upstream ID)
+	companion     config.ModelConfig // the 512K companion (same upstream ID)
+	companionKey  string            // baseKey of the companion row
+	companionWire string            // wireID of the companion row
 }
 
 // planBYOMCatalogModels assigns stable config-only catalog keys and wire ID candidates.
@@ -492,7 +507,53 @@ func planBYOMCatalogModels(cfg config.Config, useGrouped bool, occupiedKeys map[
 			})
 		}
 	}
+	if useGrouped {
+		pairContextGroups(plans)
+	}
 	return plans
+}
+
+// pairContextGroups links every 1M-context plan with its 512K companion plan
+// (same provider + upstream model ID, smaller ContextWindow) so the emitter
+// can collapse both into a single picker group with a 1M/512K sub-column.
+func pairContextGroups(plans []catalogModelPlan) {
+	type pair struct {
+		primary   *catalogModelPlan
+		companion *catalogModelPlan
+	}
+	byKey := make(map[string]*pair, len(plans))
+	for i := range plans {
+		pl := &plans[i]
+		key := strings.ToLower(pl.provider.ID + "/" + pl.model.ID)
+		p := byKey[key]
+		if p == nil {
+			byKey[key] = &pair{primary: pl}
+			continue
+		}
+		// The larger context window is the primary; the other is the companion.
+		if pl.model.ContextWindow < p.primary.model.ContextWindow {
+			p.companion = pl
+		} else if pl.model.ContextWindow > p.primary.model.ContextWindow {
+			p.companion = p.primary
+			p.primary = pl
+		}
+	}
+	for _, p := range byKey {
+		// Only pair a 1M primary with a strictly smaller-window companion.
+		if p.companion == nil || p.primary.model.ContextWindow < 1000000 {
+			continue
+		}
+		p.primary.contextGroup = &contextGroupPlan{
+			primary:       p.primary.model,
+			companion:     p.companion.model,
+			companionKey:  p.companion.baseKey,
+			companionWire: p.companion.wireID,
+		}
+		// The companion is rendered inside the primary's group, never as its
+		// own picker row.
+		p.companion.grouped = false
+		p.companion.skipFlat = true
+	}
 }
 
 // allModelsConfig returns an isolated config view that keeps disabled models
@@ -578,20 +639,30 @@ func catalogGroupModelKeys(groupKey string, raw any) []string {
 		"off": true, "minimal": true, "low": true, "medium": true,
 		"high": true, "xhigh": true, "max": true, "ultra": true,
 	}
-	if group, ok := raw.(map[string]any); ok {
-		if levels, ok := group["supportedThinkingLevels"].([]any); ok {
-			for _, rawLevel := range levels {
-				if level, ok := rawLevel.(map[string]any); ok {
-					if suffix, ok := level["thinkingSuffix"].(string); ok && suffix != "" {
-						suffixes[suffix] = true
-					}
-				}
-			}
-		}
-	}
 	keys := []string{groupKey}
 	for suffix := range suffixes {
 		keys = append(keys, groupKey+"-"+suffix)
+	}
+	if group, ok := raw.(map[string]any); ok {
+		if levels, ok := group["supportedThinkingLevels"].([]any); ok {
+			for _, rawLevel := range levels {
+				level, ok := rawLevel.(map[string]any)
+				if !ok {
+					continue
+				}
+				suffix, _ := level["thinkingSuffix"].(string)
+				if suffix == "" {
+					continue
+				}
+				if isContextVariantSuffix(suffix) {
+					// Context x effort groups also own <key>-<ctx>-<effort> rows.
+					for effort := range suffixes {
+						keys = append(keys, groupKey+"-"+suffix+"-"+effort)
+					}
+				}
+				keys = append(keys, groupKey+"-"+suffix)
+			}
+		}
 	}
 	return keys
 }
@@ -670,12 +741,22 @@ func populateBYOMCatalog(
 	res := catalogEmitResult{index: index}
 	for _, planned := range plans {
 		p, m := planned.provider, planned.model
+		if planned.skipFlat {
+			// Rendered inside another model's context group; keep it routable
+			// (companion alias) but do not add a flat picker row.
+			res.emittedPlans = append(res.emittedPlans, planned)
+			continue
+		}
 		baseKey, wireID, levels := planned.baseKey, planned.wireID, planned.levels
 		displayName := m.Name
 		if displayName == "" {
 			displayName = m.ID
 		}
-		if planned.grouped {
+		// Context groups: pair a 1M model with its 512K companion so they render
+		// as ONE picker row with a 1M/512K sub-column (and effort as 3rd level).
+		if planned.grouped && planned.contextGroup != nil {
+			injectContextGroup(&res, cfg, index, p, planned.contextGroup, baseKey, wireID, levels, displayName, modelsMap, groupedMap, allocSlot, checkpointerTemplate)
+		} else if planned.grouped {
 			wantDefault := strings.ToLower(strings.TrimSpace(m.Thinking.DefaultLevel))
 			if wantDefault == "" {
 				wantDefault = "high"
@@ -768,7 +849,20 @@ func injectOrdinaryBYOMCatalog(doc map[string]any, cfg config.Config) catalogSna
 	}
 
 	groupedMap, hasGrouped := doc["groupedModels"].(map[string]any)
-	useGrouped := hasGrouped && len(groupedMap) > 0
+	// Grouped (3-level) picker: Model -> Context window -> Thinking effort.
+	// Antigravity renders groupedModels natively, so agy-byom always emits
+	// groups; the former "only when upstream already has groups" guard caused
+	// a chicken-and-egg fallback to the flat duplicated (1M)/(512K) list.
+	useGrouped := hasGrouped && groupedMap != nil
+	if !useGrouped {
+		// No BYOM models to inject: leave the native catalog untouched.
+		if !cfg.HasEnabledModels() {
+			return catalogSnapshot{}
+		}
+		groupedMap = map[string]any{}
+		doc["groupedModels"] = groupedMap
+		useGrouped = true
+	}
 	allModelsIndex := router.NewModelIndex(allModelsConfig(cfg))
 	ownedModelKeys, unownedModelKeys := partitionBYOMCatalogEntries(modelsMap, allModelsIndex)
 	ownedGroupKeys := ownedBYOMGroupKeys(groupedMap, ownedModelKeys, unownedModelKeys)
@@ -865,10 +959,21 @@ func catalogWireID(m config.ModelConfig, providerID string, seen map[string]bool
 	wireID := m.ID
 	if seen[strings.ToLower(m.ID)] {
 		wireID = providerID + "/" + m.ID
-		log.Printf("[cloudcode] warning: duplicate BYOM model ID %q (provider %q); trying provider-qualified and alias candidates", m.ID, providerID)
+		// A 512K companion legitimately shares its upstream ID with the 1M
+		// primary; that pairing is by design, so no warning is needed.
+		if !isContextCompanionAlias(m.Alias) {
+			log.Printf("[cloudcode] warning: duplicate BYOM model ID %q (provider %q); trying provider-qualified and alias candidates", m.ID, providerID)
+		}
 	}
 	seen[strings.ToLower(wireID)] = true
 	return wireID
+}
+
+// isContextCompanionAlias reports whether alias is a context companion of the
+// form "<base>-512k" or "<base>-1m" (same upstream ID as its primary).
+func isContextCompanionAlias(alias string) bool {
+	a := strings.ToLower(strings.TrimSpace(alias))
+	return strings.HasSuffix(a, "-"+contextSuffix512K) || strings.HasSuffix(a, "-"+contextSuffix1M)
 }
 
 func catalogModelURL(index *router.ModelIndex, cfg config.Config, providerID, wireID string, m config.ModelConfig, effortSuffix string) (string, bool) {
