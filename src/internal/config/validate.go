@@ -25,6 +25,23 @@ var allowedAuthTypes = map[string]bool{
 }
 
 // ValidateConfig checks all structural and security invariants before persisting.
+// HasEnabledModels reports whether any enabled provider exposes at least one
+// enabled, non-hidden model (i.e. whether agy-byom has anything to inject into
+// the Antigravity catalog).
+func (c Config) HasEnabledModels() bool {
+	for _, p := range c.Providers {
+		if !p.Enabled {
+			continue
+		}
+		for _, m := range p.Models {
+			if m.Enabled && !m.Hidden {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func ValidateConfig(cfg *Config) error {
 	return validateConfig(cfg, true)
 }
@@ -155,13 +172,13 @@ func validateConfig(cfg *Config, strictSubagentEfforts bool) error {
 				m.Inputs = []string{"text"}
 			}
 			if m.ContextWindow <= 0 {
-				m.ContextWindow = 200000
+				m.ContextWindow = MinimumContextWindow
 			}
 			if m.MaxTokens <= 0 {
 				m.MaxTokens = 32768
 			}
 			if m.DefaultMaxOut <= 0 {
-				m.DefaultMaxOut = min(16384, m.MaxTokens)
+				m.DefaultMaxOut = min(32768, m.MaxTokens)
 			}
 			if m.DefaultMaxOut > m.MaxTokens {
 				m.DefaultMaxOut = m.MaxTokens

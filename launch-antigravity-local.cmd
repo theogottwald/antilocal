@@ -18,7 +18,8 @@ if exist "%BYOM_BUNDLE%" (
 )
 
 set "AGY_EXE="
-if exist "%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe" set "AGY_EXE=%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe"
+if exist "D:\00_RPGM\01_Antigravity\Antigravity.exe" set "AGY_EXE=D:\00_RPGM\01_Antigravity\Antigravity.exe"
+if "%AGY_EXE%"=="" if exist "%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe" set "AGY_EXE=%LOCALAPPDATA%\Programs\Antigravity\Antigravity.exe"
 if "%AGY_EXE%"=="" if exist "%LOCALAPPDATA%\Antigravity\Antigravity.exe" set "AGY_EXE=%LOCALAPPDATA%\Antigravity\Antigravity.exe"
 if "%AGY_EXE%"=="" if exist "%ProgramFiles%\Antigravity\Antigravity.exe" set "AGY_EXE=%ProgramFiles%\Antigravity\Antigravity.exe"
 if "%AGY_EXE%"=="" if exist "%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe" set "AGY_EXE=%LOCALAPPDATA%\Programs\Antigravity IDE\Antigravity IDE.exe"

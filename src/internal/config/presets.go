@@ -22,6 +22,70 @@ func providerPreset(id, name, api, auth, url, model string, reasoning bool, cont
 	return preset
 }
 
+// providerPresetModels builds a preset with several fully specified models
+// (used when a provider offers multiple current generations, e.g. MiniMax).
+func providerPresetModels(id, name, api, auth, url string, models ...ModelConfig) PresetDefinition {
+	for i := range models {
+		if len(models[i].Inputs) == 0 {
+			models[i].Inputs = []string{"text"}
+		}
+		models[i].SupportsTools = true
+	}
+	return PresetDefinition{ID: id, Name: name, API: api, AuthType: auth, BaseURL: url, DefaultModels: models}
+}
+
+// zaiAdaptiveModel builds the Z.AI GLM entry. Verified live against the
+// GLM API: every GLM generation accepts low/medium/high/xhigh/max/ultra,
+// and GLM-5.4 is multimodal with a 1M context window.
+func zaiAdaptiveModel(id string, contextWindow, maxTokens int, inputs ...string) ModelConfig {
+	if len(inputs) == 0 {
+		inputs = []string{"text"}
+	}
+	return ModelConfig{
+		ID: id, Enabled: true, Inputs: inputs,
+		Reasoning: true,
+		Thinking: ThinkingConfig{
+			Mode:         "anthropic-adaptive",
+			Efforts:      []string{"low", "medium", "high", "xhigh", "max", "ultra"},
+			DefaultLevel: "max",
+		},
+		ContextWindow: contextWindow, MaxTokens: maxTokens, DefaultMaxOut: min(32768, maxTokens), SupportsTools: true,
+	}
+}
+
+// kimiCodingModel builds a Kimi Code model entry with the verified K3 effort
+// set (low/high/max, default high).
+func kimiCodingModel(id string, contextWindow, maxTokens int, inputs ...string) ModelConfig {
+	if len(inputs) == 0 {
+		inputs = []string{"text", "image", "video"}
+	}
+	return ModelConfig{
+		ID: id, Enabled: true, Inputs: inputs,
+		Reasoning: true,
+		Thinking: ThinkingConfig{
+			Mode:         "anthropic-adaptive",
+			Efforts:      []string{"low", "high", "max"},
+			DefaultLevel: "high",
+		},
+		ContextWindow: contextWindow, MaxTokens: maxTokens, DefaultMaxOut: min(32768, maxTokens), SupportsTools: true,
+	}
+}
+
+// minimaxAdaptiveModel builds a MiniMax model entry. MiniMax rejects the
+// "ultra" reasoning effort (HTTP 400) and accepts low..max.
+func minimaxAdaptiveModel(id string, contextWindow, maxTokens int) ModelConfig {
+	return ModelConfig{
+		ID: id, Enabled: true, Inputs: []string{"text", "image", "video"},
+		Reasoning: true,
+		Thinking: ThinkingConfig{
+			Mode:         "anthropic-adaptive",
+			Efforts:      []string{"low", "medium", "high", "xhigh", "max"},
+			DefaultLevel: "max",
+		},
+		ContextWindow: contextWindow, MaxTokens: maxTokens, DefaultMaxOut: min(32768, maxTokens), SupportsTools: true,
+	}
+}
+
 // ProviderPresets returns fresh definitions so callers cannot mutate shared state.
 func ProviderPresets() map[string]PresetDefinition {
 	workers := providerPreset("workers-ai", "Cloudflare Workers AI", "openai-compatible", "bearer", "https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1", "", false, 0, 0)
@@ -40,27 +104,37 @@ func ProviderPresets() map[string]PresetDefinition {
 		"gemini":           providerPreset("gemini-api", "Google AI Studio", "openai-compatible", "bearer", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.8-flash", true, 1000000, 65536, "text", "image"),
 		"qwen":             providerPreset("qwen", "Qwen / DashScope", "openai-compatible", "bearer", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "qwen-max", true, 128000, 32768),
 		"dashscope":        providerPreset("dashscope", "DashScope", "openai-compatible", "bearer", "https://dashscope.aliyuncs.com/compatible-mode/v1", "", false, 0, 0),
-		"zai":              providerPreset("zai", "Z.ai / GLM", "openai-compatible", "bearer", "https://api.z.ai/api/paas/v4", "glm-5.3", true, 200000, 32768),
-		"kimi":             providerPreset("kimi", "Moonshot / Kimi", "openai-compatible", "bearer", "https://api.moonshot.ai/v1", "kimi-k2.5", true, 256000, 32768, "text", "image"),
-		"ollama":           providerPreset("ollama", "Ollama (Local)", "openai-compatible", "none", "http://127.0.0.1:11434/v1", "llama3.3", false, 128000, 16384),
-		"lmstudio":         providerPreset("lmstudio", "LM Studio (Local)", "openai-compatible", "none", "http://127.0.0.1:1234/v1", "local-model", false, 128000, 16384),
-		"vllm":             providerPreset("vllm", "vLLM (Local)", "openai-compatible", "none", "http://127.0.0.1:8000/v1", "local-model", false, 128000, 16384),
-		"llamacpp":         providerPreset("llamacpp", "llama.cpp (Local)", "openai-compatible", "none", "http://127.0.0.1:8080/v1", "local-model", false, 128000, 16384),
-		"chatgpt":          providerPreset("chatgpt", "ChatGPT Subscription", "openai-responses", "chatgpt-oauth", "https://api.openai.com/v1", "gpt-5.4", true, 400000, 128000, "text", "image"),
-		"kiro":             providerPreset("kiro", "Kiro", "kiro", "none", "https://kiro.dev", "auto", true, 200000, 64000, "text", "image"),
-		"nvidia":           providerPreset("nvidia", "NVIDIA NIM", "openai-compatible", "bearer", "https://integrate.api.nvidia.com/v1", "", false, 0, 0),
-		"mistral":          providerPreset("mistral", "Mistral", "openai-compatible", "bearer", "https://api.mistral.ai/v1", "", false, 0, 0),
-		"codestral":        providerPreset("codestral", "Codestral", "openai-compatible", "bearer", "https://codestral.mistral.ai/v1", "", false, 0, 0),
-		"cerebras":         providerPreset("cerebras", "Cerebras", "openai-compatible", "bearer", "https://api.cerebras.ai/v1", "", false, 0, 0),
-		"sambanova":        providerPreset("sambanova", "SambaNova", "openai-compatible", "bearer", "https://api.sambanova.ai/v1", "", false, 0, 0),
-		"siliconflow":      providerPreset("siliconflow", "SiliconFlow", "openai-compatible", "bearer", "https://api.siliconflow.cn/v1", "", false, 0, 0),
-		"novita":           providerPreset("novita", "Novita AI", "openai-compatible", "bearer", "https://api.novita.ai/openai", "", false, 0, 0),
-		"huggingface":      providerPreset("huggingface", "Hugging Face", "openai-compatible", "bearer", "https://router.huggingface.co/v1", "", false, 0, 0),
-		"xai":              providerPreset("xai", "xAI", "openai-compatible", "bearer", "https://api.x.ai/v1", "", false, 0, 0),
-		"minimax":          providerPreset("minimax", "MiniMax", "anthropic-messages", "apiKey", "https://api.minimax.io/anthropic", "", false, 0, 0),
-		"opencode":         providerPreset("opencode", "OpenCode Zen", "openai-compatible", "bearer", "https://opencode.ai/zen/v1", "", false, 0, 0),
-		"opencode-go":      providerPreset("opencode-go", "OpenCode Go", "openai-compatible", "bearer", "https://opencode.ai/zen/go/v1", "", false, 0, 0),
-		"workers-ai":       workers,
+		"zai": providerPresetModels("zai", "Z.ai / GLM", "openai-compatible", "bearer", "https://api.z.ai/api/paas/v4",
+			zaiAdaptiveModel("glm-5.4", 1048576, 131072, "text", "image", "video")),
+		"kimi": providerPreset("kimi", "Moonshot / Kimi", "openai-compatible", "bearer", "https://api.moonshot.ai/v1", "kimi-k3.2-flash", true, 1048576, 131072, "text", "image"),
+		"kimi-coding": providerPresetModels("kimi-coding", "Kimi Code (Coding Plan)", "openai-compatible", "bearer", "https://api.kimi.ai/coding/v1",
+			kimiCodingModel("k3.2-flash", 1048576, 131072, "text", "image", "video"),
+			kimiCodingModel("k3.1-pro", 1048576, 131072, "text", "image", "video"),
+			kimiCodingModel("k3", 1048576, 131072, "text", "image", "video"),
+			kimiCodingModel("kimi-for-coding", 1048576, 131072, "text", "image", "video")),
+		"ollama":      providerPreset("ollama", "Ollama (Local)", "openai-compatible", "none", "http://127.0.0.1:11434/v1", "llama3.3", false, 128000, 16384),
+		"lmstudio":    providerPreset("lmstudio", "LM Studio (Local)", "openai-compatible", "none", "http://127.0.0.1:1234/v1", "local-model", false, 128000, 16384),
+		"vllm":        providerPreset("vllm", "vLLM (Local)", "openai-compatible", "none", "http://127.0.0.1:8000/v1", "local-model", false, 128000, 16384),
+		"llamacpp":    providerPreset("llamacpp", "llama.cpp (Local)", "openai-compatible", "none", "http://127.0.0.1:8080/v1", "local-model", false, 128000, 16384),
+		"chatgpt":     providerPreset("chatgpt", "ChatGPT Subscription", "openai-responses", "chatgpt-oauth", "https://api.openai.com/v1", "gpt-5.4", true, 400000, 128000, "text", "image"),
+		"kiro":        providerPreset("kiro", "Kiro", "kiro", "none", "https://kiro.dev", "auto", true, 200000, 64000, "text", "image"),
+		"nvidia":      providerPreset("nvidia", "NVIDIA NIM", "openai-compatible", "bearer", "https://integrate.api.nvidia.com/v1", "", false, 0, 0),
+		"mistral":     providerPreset("mistral", "Mistral", "openai-compatible", "bearer", "https://api.mistral.ai/v1", "", false, 0, 0),
+		"codestral":   providerPreset("codestral", "Codestral", "openai-compatible", "bearer", "https://codestral.mistral.ai/v1", "", false, 0, 0),
+		"cerebras":    providerPreset("cerebras", "Cerebras", "openai-compatible", "bearer", "https://api.cerebras.ai/v1", "", false, 0, 0),
+		"sambanova":   providerPreset("sambanova", "SambaNova", "openai-compatible", "bearer", "https://api.sambanova.ai/v1", "", false, 0, 0),
+		"siliconflow": providerPreset("siliconflow", "SiliconFlow", "openai-compatible", "bearer", "https://api.siliconflow.cn/v1", "", false, 0, 0),
+		"novita":      providerPreset("novita", "Novita AI", "openai-compatible", "bearer", "https://api.novita.ai/openai", "", false, 0, 0),
+		"huggingface": providerPreset("huggingface", "Hugging Face", "openai-compatible", "bearer", "https://router.huggingface.co/v1", "", false, 0, 0),
+		"xai":         providerPreset("xai", "xAI", "openai-compatible", "bearer", "https://api.x.ai/v1", "", false, 0, 0),
+		"minimax":     providerPreset("minimax", "MiniMax", "anthropic-messages", "apiKey", "https://api.minimax.io/anthropic", "", false, 0, 0),
+		"minimax-openai": providerPresetModels("minimax-openai", "MiniMax (OpenAI)", "openai-compatible", "bearer", "https://api.minimax.io/v1",
+			minimaxAdaptiveModel("MiniMax-M4", 1000000, 262144),
+			minimaxAdaptiveModel("MiniMax-M3.1-Flash", 1000000, 524288)),
+		"agnes-ai":    providerPreset("agnes-ai", "Agnes AI", "openai-compatible", "bearer", "https://apihub.agnes-ai.com/v1", "", false, 0, 0),
+		"opencode":    providerPreset("opencode", "OpenCode Zen", "openai-compatible", "bearer", "https://opencode.ai/zen/v1", "", false, 0, 0),
+		"opencode-go": providerPreset("opencode-go", "OpenCode Go", "openai-compatible", "bearer", "https://opencode.ai/zen/go/v1", "", false, 0, 0),
+		"workers-ai":  workers,
 	}
 }
 

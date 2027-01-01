@@ -8,6 +8,58 @@ import (
 	"agy-byom/internal/config"
 )
 
+func TestGLMImageURLTranslation(t *testing.T) {
+	// Regression test for the Z.ai (GLM) vision 400s: when a model advertises
+	// "image" in its Inputs, Gemini InlineData must be translated to the
+	// OpenAI-compatible image_url data-URI block Z.ai accepts (verified live
+	// against api.z.ai for glm-5.4 and glm-5.3-flash, 2027-01-01). When a
+	// model advertises text only (glm-5.3), the image must be degraded to a
+	// text note, never emitted as image_url, because Z.ai rejects it with
+	// HTTP 400: allowed values: ['text'].
+	const imageData = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+	req := &GeminiRequest{Contents: []GeminiContent{
+		{Role: "user", Parts: []GeminiPart{
+			{Text: "What do you see?"},
+			{InlineData: &GeminiInlineData{MimeType: "image/png", Data: imageData}},
+		}},
+	}}
+	for _, tc := range []struct {
+		name       string
+		modelID    string
+		inputs     []string
+		wantImage  bool
+	}{
+		{"glm-5.4 vision", "glm-5.4", []string{"text", "image"}, true},
+		{"glm-5.3-flash vision", "glm-5.3-flash", []string{"text", "image"}, true},
+		{"glm-5.3 text-only", "glm-5.3", []string{"text"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			chat, err := GeminiToOpenAI(req, TranslateOptions{Model: config.ModelConfig{ID: tc.modelID, SupportsTools: true, Inputs: tc.inputs}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			raw, err := json.Marshal(chat.Messages)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wire := string(raw)
+			wantURI := "data:image/png;base64," + imageData
+			if tc.wantImage {
+				if !strings.Contains(wire, `"type":"image_url"`) || !strings.Contains(wire, wantURI) {
+					t.Errorf("image-capable model %s lost image block: %s", tc.modelID, wire)
+				}
+			} else {
+				if strings.Contains(wire, `"type":"image_url"`) || strings.Contains(wire, imageData) {
+					t.Errorf("text-only model %s emitted raw image data: %s", tc.modelID, wire)
+				}
+				if !strings.Contains(wire, "image/png") {
+					t.Errorf("text-only model %s did not degrade image to a text note: %s", tc.modelID, wire)
+				}
+			}
+		})
+	}
+}
+
 func TestMultimediaToolResponseOrdering(t *testing.T) {
 	const imageData = "FAKE_IMAGE_BASE64_123456"
 	const videoData = "FAKE_VIDEO_BASE64_123456"

@@ -66,6 +66,8 @@ func main() {
 		err = cmdImportConfig(args)
 	case "detect-local":
 		err = cmdDetectLocal(args)
+	case "sync-models":
+		err = cmdSyncModels(args)
 	case "test-tools":
 		err = cmdTestTools(args)
 	case "chatgpt":
@@ -133,6 +135,7 @@ Usage:
   agy-byom export-config [--format json|base64] [--out path]  Export redacted configuration
   agy-byom import-config (--file path|--data value) [--mode merge|replace]  Import configuration
   agy-byom detect-local [--add] [--sync] [--json]    Detect local Ollama / LM Studio / vLLM / llama.cpp runtimes
+  agy-byom sync-models [--dry-run] [--sync] [--json]  Fetch each provider's live model list and add new chat models to the vault
   agy-byom test-tools --provider <id> [--model id]   Verify tool-calling compatibility for a provider model
   agy-byom chatgpt <login|import-codex|status|models|pool|enable|disable|reset-cooldown|use|logout>  Manage ChatGPT accounts, pool & models
   agy-byom agy [--model <alias>] [agy args...]       Launch an isolated agy CLI session routed via agy-byom
@@ -186,6 +189,11 @@ func cmdServe(args []string) error {
 	syncInstalledPluginOnStartup()
 	tel := telemetry.NewStore(dataDir)
 	srv := server.New(store, tel)
+
+	// Keep the model catalogue current: query each provider for newly
+	// released chat models and append them to the vault. Failures are
+	// non-fatal - the gateway must start even when a provider is offline.
+	go runStartupModelSync(store)
 
 	addr := srv.ListenAddr()
 	tlsCfg, certPaths, tlsErr := server.LoadDualTLSConfig(filepath.Dir(store.Path()))
