@@ -236,6 +236,8 @@ func (s *Server) registerRoutes() {
 		writeJSON(w, http.StatusOK, map[string]any{
 			"ok":        true,
 			"uptimeSec": int64(time.Since(s.startedAt).Seconds()),
+			"version":   version.Version,
+			"pid":       os.Getpid(),
 		})
 	})
 
@@ -261,6 +263,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/v1/config/export", s.protectAdminAPI(requireMethod(http.MethodGet, s.handleExportConfig)))
 	s.mux.HandleFunc("/api/v1/config/import", s.protectAdminAPI(requireMethod(http.MethodPost, s.handleImportConfig)))
 	s.mux.HandleFunc("/api/v1/reload", s.protectAdminAPI(requireMethod(http.MethodPost, s.handleReloadConfig)))
+	s.mux.HandleFunc("/api/v1/shutdown", s.protectAdminAPI(requireMethod(http.MethodPost, s.handleShutdown)))
 	s.mux.HandleFunc("/api/v1/providers/test", s.protectAdminAPI(requireMethod(http.MethodPost, s.handleTestProvider)))
 	s.mux.HandleFunc("/api/v1/providers/test-tools", s.protectAdminAPI(requireMethod(http.MethodPost, s.handleTestTools)))
 	s.mux.HandleFunc("/api/v1/providers/models", s.protectAdminAPI(requireMethod(http.MethodPost, s.handleDiscoverModels)))
@@ -303,6 +306,7 @@ func (s *Server) registerRoutes() {
 	s.mux.HandleFunc("/api/v1/breaker/reset", s.protectAdminAPI(requireMethod(http.MethodPost, s.handleResetBreaker)))
 
 	// Gemini wire proxy endpoints
+	s.mux.HandleFunc("/status", s.protectAdminAPI(s.handleStatusUI))
 	s.mux.HandleFunc("/studio", s.protectAdminAPI(s.handleStudioUI))
 	s.mux.HandleFunc("/studio/", s.protectAdminAPI(s.handleStudioUI))
 	s.mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, _ *http.Request) {

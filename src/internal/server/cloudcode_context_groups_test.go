@@ -146,3 +146,14 @@ func trimCatalogURLPrefix(raw string) string {
 	}
 	return raw
 }
+
+// TestContextGroupHandlesNilMapsForRolePlanning guards against the nil-map panic
+// when /v1internal:listExperiments or /v1alpha:fetchConfig calls
+// populateBYOMCatalog with modelsMap=nil, groupedMap=nil.
+func TestContextGroupHandlesNilMapsForRolePlanning(t *testing.T) {
+	cfg := groupedTestConfig()
+	expDoc := map[string]any{"flags": []any{}}
+	InjectOrchestratorRolesIntoExperiments(expDoc, cfg)
+	aiDoc := map[string]any{}
+	InjectOrchestratorRolesIntoAICodeConfig(aiDoc, cfg)
+}

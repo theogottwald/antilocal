@@ -1,4 +1,4 @@
-# AntiLocal `v1.5.14`
+# AntiLocal `v1.5.15`
 
 **100% Freeware & Open-Source (MIT) Local-Model Gateway for Google Antigravity.**  
 Zero external Go dependencies · Authenticode-signed Windows binary · Zero Windows Registry edits · Live `:8080` **`Autodetect Model`** slot (`256K–1M+` context).

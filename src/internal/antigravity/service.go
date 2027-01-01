@@ -33,6 +33,13 @@ func ShutdownEventName(pid int) string {
 	return fmt.Sprintf(`Local\agy-byom-shutdown-%d`, pid)
 }
 
+// StopRunningServeProcesses gracefully stops any other running agy-byom /
+// AntiLocal `serve` processes (excluding selfPID) so a newly launched version
+// can cleanly take over the gateway port.
+func StopRunningServeProcesses(selfPID int) error {
+	return stopWindowsServeProcesses(selfPID)
+}
+
 // WindowsGatewayLogPath returns the log file used by `serve --supervise` when
 // running headless on Windows.
 func WindowsGatewayLogPath() string {

@@ -392,11 +392,14 @@ func stopWindowsServeProcessesPlatform(self int) error {
 }
 
 func isWindowsAgyByomExe(name, exe string) bool {
-	if strings.EqualFold(name, "agy-byom.exe") {
+	if strings.EqualFold(name, "agy-byom.exe") || strings.EqualFold(name, "antilocal.exe") {
 		return true
 	}
-	if exe != "" && strings.EqualFold(filepath.Base(exe), "agy-byom.exe") {
-		return true
+	if exe != "" {
+		base := filepath.Base(exe)
+		if strings.EqualFold(base, "agy-byom.exe") || strings.EqualFold(base, "antilocal.exe") {
+			return true
+		}
 	}
 	return false
 }

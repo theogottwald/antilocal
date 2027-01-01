@@ -3021,7 +3021,8 @@ function renderModelCatalog() {
     if (!models.length) return '';
     total += models.length;
     const rows = models.map((m) => {
-      const key = p.id + '::' + m.id;
+      const rowId = m.alias || m.id;
+      const key = p.id + '::' + rowId;
       const test = state.modelTest[key];
       const displayName = m.name || m.id;
       const showIdCode = !!(m.name && m.name !== m.id);
@@ -3063,7 +3064,7 @@ function renderModelCatalog() {
       const rowDim = (!p.enabled || !m.enabled) ? ' is-dim' : '';
       return '<div class="catalog-row' + rowDim + '">' +
         '<label class="switch">' +
-          '<input type="checkbox" class="cat-en" aria-label="' + esc(t('catalog.enable_aria', { model: displayName, provider: p.name || p.id })) + '" data-p="' + esc(p.id) + '" data-m="' + esc(m.id) + '" ' + (checkedEnabled ? 'checked' : '') + (state.savingConfig ? ' disabled' : '') + ' />' +
+          '<input type="checkbox" class="cat-en" aria-label="' + esc(t('catalog.enable_aria', { model: displayName, provider: p.name || p.id })) + '" data-p="' + esc(p.id) + '" data-m="' + esc(rowId) + '" ' + (checkedEnabled ? 'checked' : '') + (state.savingConfig ? ' disabled' : '') + ' />' +
           '<span class="switch-track" aria-hidden="true"></span>' +
         '</label>' +
         '<span class="cat-name">' + esc(displayName) + '</span>' +
@@ -3177,8 +3178,9 @@ async function toggleCatalogFast(pid, el) {
 
 async function toggleCatalogModel(pid, mid, checkboxEl) {
   if (!state.config || state.savingConfig) return;
+  const matchModel = (x) => (x.alias || x.id) === mid || x.id === mid;
   const p = (state.config.providers || []).find((x) => x.id === pid);
-  const m = p && (p.models || []).find((x) => x.id === mid);
+  const m = p && (p.models || []).find(matchModel);
   if (!m) return;
 
   const key = pid + '::' + mid;
@@ -3197,7 +3199,7 @@ async function toggleCatalogModel(pid, mid, checkboxEl) {
   try {
     const savedCfg = (await api('/api/config', 'GET'))?.config;
     const savedProvider = (savedCfg?.providers || []).find((x) => x.id === pid);
-    const savedModel = savedProvider && (savedProvider.models || []).find((x) => x.id === mid);
+    const savedModel = savedProvider && (savedProvider.models || []).find(matchModel);
     if (!savedModel) {
       checkboxEl.checked = prevLocalEnabled;
       toast(t('catalog.toggle_unsaved'), 'err');
@@ -3216,7 +3218,7 @@ async function toggleCatalogModel(pid, mid, checkboxEl) {
       renderRoutingForm();
     } else {
       const draftProvider = (state.config.providers || []).find((x) => x.id === pid);
-      const draftModel = draftProvider && (draftProvider.models || []).find((x) => x.id === mid);
+      const draftModel = draftProvider && (draftProvider.models || []).find(matchModel);
       if (draftModel && !!draftModel.enabled === prevLocalEnabled) {
         draftModel.enabled = nextEnabled;
         const pi = (state.config.providers || []).indexOf(draftProvider);

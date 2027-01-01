@@ -133,11 +133,13 @@ func injectContextGroup(
 				break
 			}
 			variantKey := contextVariantRowKey(baseKey, member.suffix, lvl.suffix)
-			modelsMap[variantKey] = buildCatalogModelEntry(
-				slot, modelURL, p, member.model, cfg,
-				contextVariantRowDisplay(displayName, member.suffix, lvl.display),
-				lvl.levelNum, checkpointerTemplate,
-			)
+			if modelsMap != nil {
+				modelsMap[variantKey] = buildCatalogModelEntry(
+					slot, modelURL, p, member.model, cfg,
+					contextVariantRowDisplay(displayName, member.suffix, lvl.display),
+					lvl.levelNum, checkpointerTemplate,
+				)
+			}
 			idx := len(variantKeys)
 			variantKeys = append(variantKeys, variantKey)
 			// Default selection: 1M x configured default effort.
@@ -175,10 +177,12 @@ func injectContextGroup(
 			})
 		}
 	}
-	groupedMap[baseKey] = map[string]any{
-		"displayName":             displayName,
-		"defaultThinkingSuffix":   defaultRowSuffix,
-		"supportedThinkingLevels": groupLevels,
+	if groupedMap != nil {
+		groupedMap[baseKey] = map[string]any{
+			"displayName":             displayName,
+			"defaultThinkingSuffix":   defaultRowSuffix,
+			"supportedThinkingLevels": groupLevels,
+		}
 	}
 	res.emittedPlans = append(res.emittedPlans, catalogModelPlan{
 		provider: p, model: group.primary, baseKey: baseKey, wireID: wireID, levels: levels, grouped: true,

@@ -1,5 +1,5 @@
 ================================================================================
-AntiLocal v1.5.14 — Safe Local-Model Gateway for Google Antigravity
+AntiLocal v1.5.15 — Safe Local-Model Gateway for Google Antigravity
 100% Freeware & Open-Source (MIT) — Private, Team & Commercial Use
 ================================================================================
 Origin / Herkunft: https://smart-ai-robot.com/

@@ -1,4 +1,4 @@
-# Safe Usage Guide — AntiLocal `v1.5.14` (Local `:8080` `Autodetect Model`)
+# Safe Usage Guide — AntiLocal `v1.5.15` (Local `:8080` `Autodetect Model`)
 
 AntiLocal is pre-configured with **one** dynamic local slot:
 

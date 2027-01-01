@@ -201,7 +201,7 @@ func cmdServe(args []string) error {
 		fmt.Fprintf(os.Stderr, "! Warning: local TLS setup skipped (%v); HTTP-only mode\n", tlsErr)
 	}
 
-	ln, err := net.Listen("tcp", addr)
+	ln, err := listenWithAutoTakeover(addr)
 	if err != nil {
 		return err
 	}
@@ -231,6 +231,14 @@ func cmdServe(args []string) error {
 	// goroutine (and its ticker) stops cleanly on shutdown. The gateway
 	// auto-starts the refresher in New(); this call rebinds it to ctx.
 	srv.StartUpdateChecker(ctx)
+
+	// Automatically shut down cleanly if Antigravity has been closed for 10m
+	// (configurable via AGY_BYOM_IDLE_EXIT_MIN; 0 disables).
+	startAntigravityIdleWatchdog(ctx, resolveIdleExitDuration(), stop)
+
+	// Show system tray icon (Windows) so the user can see AntiLocal running
+	// and exit it cleanly from the taskbar notification area.
+	startTrayIcon(ctx, addr, stop)
 
 	return serveUntilSignalled(ctx, httpServerFor(srv, addr, tlsCfg), dualLn, tel, addr, store.Path())
 }
