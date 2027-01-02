@@ -25,8 +25,9 @@ import (
 var (
 	updateAPIBaseURL string
 	updateStdin      io.Reader = os.Stdin
-	stageReleaseFn             = version.StageRelease
-	startDetachedFn            = version.StartDetached
+	stageReleaseFn          = version.StageRelease
+	verifyBinarySignatureFn = version.VerifyBinarySignature
+	startDetachedFn         = version.StartDetached
 	waitForPIDExitFn           = version.WaitForPIDExit
 	swapBinaryFn               = version.SwapBinary
 	runTargetCmdFn             = func(exe string, args ...string) error {
@@ -125,7 +126,7 @@ func cmdUpdate(args []string) error {
 			}{OK: true, ApplyResult: result})
 			return nil
 		}
-		fmt.Printf("agy-byom v%s — up to date (latest release v%s)\n", result.CurrentVersion, result.LatestVersion)
+		fmt.Printf("antilocal v%s — up to date (latest release v%s)\n", result.CurrentVersion, result.LatestVersion)
 		return nil
 	}
 
@@ -171,7 +172,7 @@ func cmdUpdate(args []string) error {
 			})
 			return nil
 		}
-		fmt.Printf("Staged agy-byom v%s; finishing update in background and restarting service.\n", result.TargetVersion)
+		fmt.Printf("Staged antilocal v%s; finishing update in background and restarting service.\n", result.TargetVersion)
 		return nil
 	}
 
@@ -200,7 +201,7 @@ func cmdUpdate(args []string) error {
 		})
 		return nil
 	}
-	fmt.Printf("✓ Updated agy-byom v%s → v%s (%s)\n", result.CurrentVersion, result.TargetVersion, targetExe)
+	fmt.Printf("✓ Updated antilocal v%s → v%s (%s)\n", result.CurrentVersion, result.TargetVersion, targetExe)
 	if restarted {
 		fmt.Println("✓ Background service restarted.")
 	}
@@ -238,7 +239,7 @@ func runUpdateCheck(jsonOut bool, repo, customRepoWarning string) error {
 		fmt.Println()
 		return nil
 	}
-	fmt.Printf("agy-byom v%s — up to date (latest release v%s)\n", info.CurrentVersion, info.LatestVersion)
+	fmt.Printf("antilocal v%s — up to date (latest release v%s)\n", info.CurrentVersion, info.LatestVersion)
 	return nil
 }
 
@@ -255,7 +256,7 @@ func resolveCheckAPIURL(apiBase, repo string) string {
 }
 
 func confirmUpdatePrompt(repo string) bool {
-	fmt.Fprintf(os.Stderr, "Update agy-byom (currently v%s) from %s? [y/N]: ", version.Version, repo)
+	fmt.Fprintf(os.Stderr, "Update antilocal (currently v%s) from %s? [y/N]: ", version.Version, repo)
 	reader := bufio.NewReader(updateStdin)
 	line, err := reader.ReadString('\n')
 	if err != nil && len(line) == 0 {
@@ -295,7 +296,7 @@ func cmdFinishUpdate(args []string) error {
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Println("Usage: agy-byom _finish-update --staged <path> --target <exe> [--pid <pid>] [--config <path>] [--delay-ms <ms>] [--sync] [--restart]")
+			fmt.Println("Usage: antilocal _finish-update --staged <path> --target <exe> [--pid <pid>] [--config <path>] [--delay-ms <ms>] [--sync] [--restart]")
 			return nil
 		}
 		return err
@@ -371,6 +372,9 @@ func finishUpdate(opts finishUpdateOpts) (bool, error) {
 }
 
 func installStagedBinary(stagedPath, targetPath string) error {
+	if err := verifyBinarySignatureFn(stagedPath); err != nil {
+		return fmt.Errorf("refusing to install untrusted update binary: %w", err)
+	}
 	currentExe, _ := osExecutable()
 	if !sameExecutablePath(currentExe, stagedPath) {
 		return swapBinaryFn(stagedPath, targetPath)
@@ -403,9 +407,9 @@ func copyFileToTemp(srcPath, dstDir string) (string, error) {
 	if err := os.MkdirAll(dstDir, 0o755); err != nil {
 		return "", err
 	}
-	pattern := ".agy-byom-copy-*"
+	pattern := ".antilocal-copy-*"
 	if runtime.GOOS == "windows" {
-		pattern = ".agy-byom-copy-*.exe"
+		pattern = ".antilocal-copy-*.exe"
 	}
 	dst, err := os.CreateTemp(dstDir, pattern)
 	if err != nil {
@@ -467,9 +471,9 @@ func printJSONIndent(v any) {
 }
 
 func printUpdateUsage() {
-	fmt.Printf(`Usage: agy-byom update [--check] [--yes] [--force] [--repo owner/repo] [--json] [--config path]
+	fmt.Printf(`Usage: antilocal update [--check] [--yes] [--force] [--repo owner/repo] [--json] [--config path]
 
-  Download, SHA-256 verify, and install the latest agy-byom release from GitHub.
+  Download, SHA-256 verify, and install the latest AntiLocal release from GitHub.
   Defaults to the official repository (%s).
 
 Flags:

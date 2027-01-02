@@ -1,4 +1,4 @@
-# AntiLocal `v1.5.15`
+# AntiLocal `v1.5.16`
 
 **100% Freeware & Open-Source (MIT) Local-Model Gateway for Google Antigravity.**  
 Zero external Go dependencies · Authenticode-signed Windows binary · Zero Windows Registry edits · Live `:8080` **`Autodetect Model`** slot (`256K–1M+` context).
@@ -25,7 +25,7 @@ Zero external Go dependencies · Authenticode-signed Windows binary · Zero Wind
 1. Start your local OpenAI-compatible server on `http://127.0.0.1:8080`.
 2. Double-click or run **`start-gateway-safe.cmd`** (leave this console window open; press `Ctrl+C` to stop).
 3. Close any open Antigravity windows, then run **`launch-antigravity-local.cmd`**.
-4. Select **`Autodetect Model`** (or any configured BYOM/cloud model) in Antigravity's model picker.
+4. Select **`Autodetect Model`** (or any configured local/cloud model) in Antigravity's model picker.
 
 ### Full Model Picker Menu (Live Screenshot)
 ![AntiLocal Full Model Picker Menu in Google Antigravity](Screenshots/model-picker-menu.webp)

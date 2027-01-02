@@ -51,7 +51,7 @@ func notifyGatewayReload(cfg config.Config) {
 	if detail == "" {
 		detail = http.StatusText(resp.StatusCode)
 	}
-	fmt.Fprintf(os.Stderr, "! Config saved, but the running gateway did not reload it (HTTP %d: %s). Restart `agy-byom serve` to apply.\n", resp.StatusCode, detail)
+	fmt.Fprintf(os.Stderr, "! Config saved, but the running gateway did not reload it (HTTP %d: %s). Restart `antilocal serve` to apply.\n", resp.StatusCode, detail)
 }
 
 func transferCLIError(jsonOutput bool, err error) error {
@@ -797,7 +797,7 @@ func cmdTestTools(args []string) error {
 	client := &http.Client{Timeout: 30 * time.Second}
 	resp, err := client.Post(base+"/api/v1/providers/test-tools", "application/json", bytes.NewReader(payload))
 	if err != nil {
-		return fail(fmt.Sprintf("gateway offline at %s (start with `agy-byom serve`): %v", base, err))
+		return fail(fmt.Sprintf("gateway offline at %s (start with `antilocal serve`): %v", base, err))
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
@@ -833,7 +833,7 @@ func cmdTestTools(args []string) error {
 }
 
 func printChatGPTUsage() {
-	fmt.Print(`Usage: agy-byom chatgpt <subcommand> [flags]
+	fmt.Print(`Usage: antilocal chatgpt <subcommand> [flags]
 
 Subcommands:
   login [--mode codex|siwc] [--account id]   Sign in to ChatGPT in a browser
@@ -1047,7 +1047,7 @@ func cmdChatGPT(args []string) error {
 			return nil
 		}
 		if len(accounts) == 0 {
-			fmt.Println("No ChatGPT accounts signed in. Run `agy-byom chatgpt login` (Codex OAuth) or `agy-byom chatgpt import-codex`.")
+			fmt.Println("No ChatGPT accounts signed in. Run `antilocal chatgpt login` (Codex OAuth) or `antilocal chatgpt import-codex`.")
 			return nil
 		}
 		fmt.Printf("Pool: strategy=%s stickyLimit=%d\n", pool.Strategy, pool.StickyLimit)

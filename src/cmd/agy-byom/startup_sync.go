@@ -13,7 +13,7 @@ import (
 // background shortly after the gateway starts. It is append-only and
 // best-effort: a provider that is offline or slow never blocks startup.
 func runStartupModelSync(store *config.Store) {
-	if os.Getenv("AGY_BYOM_NO_MODEL_SYNC") != "" {
+	if os.Getenv("ANTILOCAL_NO_MODEL_SYNC") != "" || os.Getenv("AGY_BYOM_NO_MODEL_SYNC") != "" {
 		return
 	}
 	go func() {

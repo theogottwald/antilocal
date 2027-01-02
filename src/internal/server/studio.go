@@ -47,7 +47,7 @@ func (s *Server) handleStudioUI(w http.ResponseWriter, r *http.Request) {
 	}
 	b, err := byomplugin.Assets.ReadFile("dist/sidecars/byom_studio/ui.html")
 	if err != nil {
-		http.Error(w, "BYOM Studio UI is not embedded in this build", http.StatusInternalServerError)
+		http.Error(w, "AntiLocal Studio UI is not embedded in this build", http.StatusInternalServerError)
 		return
 	}
 	html := strings.Replace(string(b), `<script src="/preload.js"></script>`, "", 1)

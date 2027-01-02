@@ -389,7 +389,7 @@ func TestHandleMCPToolStatsStaysLean(t *testing.T) {
 func TestHandleMCPToolGatewayUnreachable(t *testing.T) {
 	client := &http.Client{Timeout: 100 * time.Millisecond}
 	out, isErr := handleMCPTool(client, "http://127.0.0.1:1", "byom_status")
-	if !isErr || !strings.Contains(out, "agy-byom serve") {
+	if !isErr || !strings.Contains(out, "antilocal serve") {
 		t.Fatalf("expected reachable error hint, got isErr=%v out=%q", isErr, out)
 	}
 }

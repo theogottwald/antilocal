@@ -99,12 +99,12 @@ func (r pickerReport) Hint() string {
 	case pickerError:
 		return "agy could not be run: " + r.Gateway.Error
 	case pickerEmpty:
-		return "agy lists no BYOM model even with the gateway environment. Run `agy-byom sync-antigravity`, make sure the gateway is running, and check `agy-byom doctor` for pending keys. If agy was updated recently, update agy-byom too (`agy-byom update`)."
+		return "agy lists no BYOM model even with the gateway environment. Run `antilocal sync-antigravity`, make sure the gateway is running, and check `antilocal doctor` for pending keys. If agy was updated recently, update AntiLocal too (`antilocal update`)."
 	case pickerPartial:
-		return "agy lists the gateway's models but not these enabled ones: " + strings.Join(r.Gateway.Missing, ", ") + ". They may carry a different label, or sync is pending (`agy-byom sync-antigravity`)."
+		return "agy lists the gateway's models but not these enabled ones: " + strings.Join(r.Gateway.Missing, ", ") + ". They may carry a different label, or sync is pending (`antilocal sync-antigravity`)."
 	}
 	if (r.AsTyped.Status == pickerEmpty || r.AsTyped.Status == pickerError) && r.Gateway.Status == pickerOK {
-		return `agy works through the gateway, but plain ` + "`agy`" + ` in this shell does not receive the gateway environment. Start it with ` + "`agy-byom agy`" + `, or export CLOUD_CODE_URL, GOOGLE_GEMINI_BASE_URL, AICODE_ENDPOINT_URL and GOOGLE_API_KEY="agy-byom-local" (see docs/FAQ.md).`
+		return `agy works through the gateway, but plain ` + "`agy`" + ` in this shell does not receive the gateway environment. Start it with ` + "`antilocal agy`" + `, or export CLOUD_CODE_URL, GOOGLE_GEMINI_BASE_URL, AICODE_ENDPOINT_URL and GOOGLE_API_KEY="agy-byom-local" (see docs/FAQ.md).`
 	}
 	return ""
 }
@@ -597,8 +597,8 @@ func cmdVerify(args []string) error {
 		b, _ := json.MarshalIndent(out, "", "  ")
 		fmt.Println(string(b))
 	} else {
-		fmt.Println("agy-byom verify — will my models show up?")
-		fmt.Println("=========================================")
+		fmt.Println("antilocal verify — will my models show up?")
+		fmt.Println("==========================================")
 		printVerifyComponents(os.Stdout, assessment)
 		if gatewayOnline {
 			printAppReport(os.Stdout, app, time.Now())
@@ -609,7 +609,7 @@ func cmdVerify(args []string) error {
 	}
 	if !ok {
 		if !*jsonOut {
-			fmt.Println("\nTry `agy-byom fix` to repair what is safe to repair. If it still fails, `agy-byom report` prepares a redacted report you can send (nothing is sent automatically).")
+			fmt.Println("\nTry `antilocal fix` to repair what is safe to repair. If it still fails, `antilocal report` prepares a redacted report you can send (nothing is sent automatically).")
 		}
 		return errSilent
 	}

@@ -50,9 +50,12 @@ func isAntigravityProcessName(name, exe string) bool {
 }
 
 // resolveIdleExitDuration returns the configured idle timeout without
-// Antigravity. Defaults to 10 minutes; set AGY_BYOM_IDLE_EXIT_MIN=0 to disable.
+// Antigravity. Defaults to 10 minutes; set ANTILOCAL_IDLE_EXIT_MIN=0 (or AGY_BYOM_IDLE_EXIT_MIN=0) to disable.
 func resolveIdleExitDuration() time.Duration {
-	raw := strings.TrimSpace(os.Getenv("AGY_BYOM_IDLE_EXIT_MIN"))
+	raw := strings.TrimSpace(os.Getenv("ANTILOCAL_IDLE_EXIT_MIN"))
+	if raw == "" {
+		raw = strings.TrimSpace(os.Getenv("AGY_BYOM_IDLE_EXIT_MIN"))
+	}
 	if raw == "" {
 		return defaultIdleExitWithoutAG
 	}

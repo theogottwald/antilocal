@@ -131,10 +131,10 @@ type trayController struct {
 var activeTray *trayController
 
 // startTrayIcon shows an AntiLocal icon in the Windows notification area
-// (system tray) with hover status and a right/left-click menu to open BYOM
-// Studio or exit AntiLocal cleanly. Set AGY_BYOM_NO_TRAY=1 to disable.
+// (system tray) with hover status and a right/left-click menu to open AntiLocal
+// Studio or exit AntiLocal cleanly. Set ANTILOCAL_NO_TRAY=1 (or AGY_BYOM_NO_TRAY=1) to disable.
 func startTrayIcon(ctx context.Context, addr string, stop func()) {
-	if strings.TrimSpace(os.Getenv("AGY_BYOM_NO_TRAY")) == "1" {
+	if strings.TrimSpace(os.Getenv("ANTILOCAL_NO_TRAY")) == "1" || strings.TrimSpace(os.Getenv("AGY_BYOM_NO_TRAY")) == "1" {
 		return
 	}
 	ready := make(chan uintptr, 1)
@@ -252,7 +252,7 @@ func showTrayMenu(hwnd uintptr) {
 		fmt.Sprintf("AntiLocal v%s  (%s)", version.Version, ctrl.addr))
 	_, _, _ = trayProcAppendMenuW.Call(hMenu, mfSeparator, 0, 0)
 	appendMenuText(hMenu, mfString, cmdTrayOpenStatus, "AntiLocal Status...")
-	appendMenuText(hMenu, mfString, cmdTrayOpenStudio, "Open Full BYOM Studio")
+	appendMenuText(hMenu, mfString, cmdTrayOpenStudio, "Open Full AntiLocal Studio")
 	_, _, _ = trayProcAppendMenuW.Call(hMenu, mfSeparator, 0, 0)
 	appendMenuText(hMenu, mfString, cmdTrayExit, "Exit AntiLocal")
 

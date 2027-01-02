@@ -78,12 +78,12 @@ func RunMCPServer(gatewayBaseURL string) error {
 				"tools": []map[string]any{
 					{
 						"name":        "byom_status",
-						"description": "Get live status, active providers, circuit breaker health, configured models, and Antigravity sync state of agy-byom.",
+						"description": "Get live status, active providers, circuit breaker health, configured models, and Antigravity sync state of AntiLocal.",
 						"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 					},
 					{
 						"name":        "byom_stats",
-						"description": "Get token usage, cache hit rate, average latency, per-model/account/subagent breakdown, and recent requests from agy-byom.",
+						"description": "Get token usage, cache hit rate, average latency, per-model/account/subagent breakdown, and recent requests from AntiLocal.",
 						"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 					},
 					{
@@ -142,7 +142,7 @@ func handleMCPToolWithArgs(client *http.Client, baseURL, name string, args map[s
 	endpoint := baseURL + "/api/v1/overview"
 	res, err := client.Get(endpoint)
 	if err != nil {
-		return fmt.Sprintf("agy-byom gateway not reachable at %s: %v. Start it with `agy-byom serve`.", baseURL, err), true
+		return fmt.Sprintf("AntiLocal gateway not reachable at %s: %v. Start it with `antilocal serve`.", baseURL, err), true
 	}
 	defer res.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
@@ -483,7 +483,7 @@ func RunPreToolUseHook() {
 		if reason := detectInteractiveHangRisk(cmdLine); reason != "" {
 			_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 				"decision": "ask",
-				"reason":   "[agy-byom PreToolUse guard] " + reason,
+				"reason":   "[AntiLocal PreToolUse guard] " + reason,
 			})
 			return
 		}

@@ -65,6 +65,9 @@ type Store struct {
 
 // DefaultConfigDir returns an OS-native per-user config directory.
 func DefaultConfigDir() (string, error) {
+	if env := strings.TrimSpace(os.Getenv("ANTILOCAL_CONFIG_DIR")); env != "" {
+		return env, nil
+	}
 	if env := strings.TrimSpace(os.Getenv("AGY_BYOM_CONFIG_DIR")); env != "" {
 		return env, nil
 	}

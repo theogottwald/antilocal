@@ -143,7 +143,7 @@ func fixGateway(e fixEnv) fixResult {
 		}
 		e.sleep(time.Second)
 	}
-	return fixResult{r.Name, fixFailed, "gateway was down and is still not answering after a restart; run `agy-byom serve` in a terminal to see why"}
+	return fixResult{r.Name, fixFailed, "gateway was down and is still not answering after a restart; run `antilocal serve` in a terminal to see why"}
 }
 
 func fixSync(e fixEnv, cfg config.Config) fixResult {
@@ -156,7 +156,7 @@ func fixSync(e fixEnv, cfg config.Config) fixResult {
 			if reason != "" {
 				detail += " (" + reason + ")"
 			}
-			return fixResult{r.Name, fixManual, detail + ": agy-byom will not rewrite that file automatically. Open it, fix or move it aside, then run `agy-byom fix` again."}
+			return fixResult{r.Name, fixManual, detail + ": AntiLocal will not rewrite that file automatically. Open it, fix or move it aside, then run `antilocal fix` again."}
 		}
 	}
 	pending := e.PendingSync(cfg)
@@ -214,7 +214,7 @@ func fixRouting(e fixEnv, cfg config.Config) []fixResult {
 	if len(manual) == 0 {
 		return append(out, fixResult{Name: "routing-refs"})
 	}
-	return append(out, fixResult{"routing-refs", fixManual, strings.Join(manual, "; ") + " (choose the model in BYOM Studio; changing it automatically could change which model answers)"})
+	return append(out, fixResult{"routing-refs", fixManual, strings.Join(manual, "; ") + " (choose the model in AntiLocal Studio; changing it automatically could change which model answers)"})
 }
 
 // runFixes checks every known failure and repairs the safe ones. A step never
@@ -289,7 +289,7 @@ func realFixEnv(store *config.Store) fixEnv {
 			st := installedPluginStatus()
 			switch {
 			case !st.Installed:
-				return true, "BYOM Studio plugin is not installed"
+				return true, "AntiLocal Studio plugin is not installed"
 			case !st.UpToDate:
 				return true, fmt.Sprintf("plugin v%s does not match this binary (v%s)", st.InstalledVersion, st.EmbeddedVersion)
 			}
@@ -307,7 +307,7 @@ func realFixEnv(store *config.Store) fixEnv {
 	}
 }
 
-const reportHint = "Not everything could be fixed automatically. Run `agy-byom report` to prepare a redacted report you can send to the maintainer (nothing is sent automatically)."
+const reportHint = "Not everything could be fixed automatically. Run `antilocal report` to prepare a redacted report you can send to the maintainer (nothing is sent automatically)."
 
 // gatewayIntegrationApplies reports whether the Antigravity integration owns
 // the settings files at all: a BYOM model is enabled or an orchestrator
@@ -331,7 +331,11 @@ func pendingAntigravityItems(cfg config.Config) int {
 	if hookPending(st) {
 		n++
 	}
-	if windowsUserEnvPending(runtime.GOOS, os.Getenv("AGY_BYOM_NO_USER_ENV"), st) {
+	noUserEnv := os.Getenv("ANTILOCAL_NO_USER_ENV")
+	if noUserEnv == "" {
+		noUserEnv = os.Getenv("AGY_BYOM_NO_USER_ENV")
+	}
+	if windowsUserEnvPending(runtime.GOOS, noUserEnv, st) {
 		n++
 	}
 	if ideSyncPending(cfg, st.IDE) {
@@ -406,7 +410,7 @@ func cmdFix(args []string) error {
 		return updateCLIError(*jsonOut, err)
 	}
 	if !store.Exists() {
-		return updateCLIError(*jsonOut, errors.New("no config vault yet: run `agy-byom install` first"))
+		return updateCLIError(*jsonOut, errors.New("no config vault yet: run `antilocal install` first"))
 	}
 	results := runFixes(realFixEnv(store))
 	unresolved := hasUnresolved(results)
@@ -414,8 +418,8 @@ func cmdFix(args []string) error {
 		b, _ := json.MarshalIndent(map[string]any{"ok": !unresolved, "results": results}, "", "  ")
 		fmt.Println(string(b))
 	} else {
-		fmt.Println("agy-byom fix — checking and repairing")
-		fmt.Println("=====================================")
+		fmt.Println("antilocal fix — checking and repairing")
+		fmt.Println("======================================")
 		printFixResults(os.Stdout, results)
 		if unresolved {
 			fmt.Println("\n" + reportHint)

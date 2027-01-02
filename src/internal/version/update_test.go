@@ -56,6 +56,7 @@ func TestCompareSemver(t *testing.T) {
 }
 
 func TestUpdateCheckDisabled(t *testing.T) {
+	t.Setenv(LegacyUpdateCheckEnvVar, "")
 	for _, tc := range []struct {
 		val  string
 		want bool
@@ -74,6 +75,12 @@ func TestUpdateCheckDisabled(t *testing.T) {
 		if got := UpdateCheckDisabled(); got != tc.want {
 			t.Errorf("UpdateCheckDisabled() with %s=%q = %v, want %v", UpdateCheckEnvVar, tc.val, got, tc.want)
 		}
+	}
+	// Legacy AGY_BYOM_NO_UPDATE_CHECK fallback still works when ANTILOCAL_NO_UPDATE_CHECK is unset.
+	t.Setenv(UpdateCheckEnvVar, "")
+	t.Setenv(LegacyUpdateCheckEnvVar, "1")
+	if !UpdateCheckDisabled() {
+		t.Errorf("UpdateCheckDisabled() with %s=1 = false, want true", LegacyUpdateCheckEnvVar)
 	}
 }
 
@@ -223,7 +230,7 @@ func TestCheckLatestUsesGitHubHeaders(t *testing.T) {
 	defer srv.Close()
 
 	CheckLatest(context.Background(), srv.Client(), srv.URL, "1.4.1")
-	if !strings.Contains(gotUA, "agy-byom/1.4.1") {
+	if !strings.Contains(gotUA, "antilocal/1.4.1") {
 		t.Fatalf("unexpected User-Agent %q", gotUA)
 	}
 	if gotAccept != "application/vnd.github+json" {
@@ -421,7 +428,7 @@ func TestUpdateCheckerStartBackgroundDisabledDoesNothing(t *testing.T) {
 
 func TestNormalizeRepo(t *testing.T) {
 	valid := []string{
-		"minhdevtry/agy-byom",
+		"theogottwald/antilocal",
 		"Owner_1/Repo-2.0",
 		"a/b",
 		"org.name/pkg_name",

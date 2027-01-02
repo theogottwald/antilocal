@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -107,7 +108,7 @@ func main() {
 	case "hook":
 		err = cmdHook(args)
 	case "version", "-v", "--version":
-		fmt.Printf("agy-byom v%s\n", version.Version)
+		fmt.Printf("antilocal v%s\n", version.Version)
 	case "help", "-h", "--help":
 		printUsage()
 	default:
@@ -125,34 +126,34 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Printf(`agy-byom v%s — Local BYOM / BYOK Gateway & Studio for Google Antigravity
+	fmt.Printf(`AntiLocal v%s — Local AI Gateway & Studio for Google Antigravity
 
 Usage:
-  agy-byom serve [--port 24180] [--config path] [--supervise]  Start loopback gateway (UI: BYOM Studio plugin)
-  agy-byom add-provider [flags] [--account-id id]    Add or update a provider & model (great for scripts/agents)
-  agy-byom presets [--json]                          List provider preset keys
-  agy-byom settings [--proxy-url url|--clear-proxy] [--fallback-on-statuses list] [--hide|--unhide provider/model] [--sync] [--json]  Show or change proxy, fallback statuses & hidden models
-  agy-byom export-config [--format json|base64] [--out path]  Export redacted configuration
-  agy-byom import-config (--file path|--data value) [--mode merge|replace]  Import configuration
-  agy-byom detect-local [--add] [--sync] [--json]    Detect local Ollama / LM Studio / vLLM / llama.cpp runtimes
-  agy-byom sync-models [--dry-run] [--sync] [--json]  Fetch each provider's live model list and add new chat models to the vault
-  agy-byom test-tools --provider <id> [--model id]   Verify tool-calling compatibility for a provider model
-  agy-byom chatgpt <login|import-codex|status|models|pool|enable|disable|reset-cooldown|use|logout>  Manage ChatGPT accounts, pool & models
-  agy-byom agy [--model <alias>] [agy args...]       Launch an isolated agy CLI session routed via agy-byom
-  agy-byom env [--shell sh|fish|powershell] [--json] Print shell exports for plain agy (no GEMINI_API_KEY)
-  agy-byom sync-antigravity [--remove] [--unlock-orchestrator] [--vscode]  Sync models; optionally enable BYOM Orchestrator mode / VS Code extension routing
-  agy-byom status [--json]                                      Show live gateway status & metrics (JSON)
-  agy-byom check-update [--json]                                Check GitHub Releases for a newer version (no gateway needed)
-  agy-byom update [--check] [--yes] [--force] [--repo owner/repo] [--json]  Self-update agy-byom from verified GitHub Releases
-  agy-byom doctor [--json] [--no-picker]                        Verify vault security, plugin version, Antigravity sync, live upstreams & the agy model picker
-  agy-byom verify [--json]                                      Check that agy actually lists your BYOM models (and what to do if it does not)
-  agy-byom fix [--json]                                         Check and repair what is safe to repair: service, sync, plugin, dangling fallback entries, vault permissions
-  agy-byom restart-antigravity [--yes]                          Quit Antigravity normally and reopen it so it loads your models, then confirm the catalog request arrived
-  agy-byom report [--print]                                     Prepare a redacted problem report you can send (nothing is sent automatically)
-  agy-byom install [--sync] [--unlock-orchestrator] [--vscode]  Install background service, refresh the Studio plugin & optionally enable Orchestrator mode / VS Code extension routing
-  agy-byom install-plugin [--source ./plugin]        Install BYOM Studio plugin (Sidecar UI, MCP, Rules, Skill)
-  agy-byom uninstall [--keep-settings] [--purge]     Remove service (--purge also deletes vault, metrics & plugin)
-  agy-byom mcp                                       Run read-only stdio MCP server for Antigravity
+  antilocal serve [--port 24180] [--config path] [--supervise]  Start loopback gateway (UI: AntiLocal Studio plugin)
+  antilocal add-provider [flags] [--account-id id]    Add or update a provider & model (great for scripts/agents)
+  antilocal presets [--json]                          List provider preset keys
+  antilocal settings [--proxy-url url|--clear-proxy] [--fallback-on-statuses list] [--hide|--unhide provider/model] [--sync] [--json]  Show or change proxy, fallback statuses & hidden models
+  antilocal export-config [--format json|base64] [--out path]  Export redacted configuration
+  antilocal import-config (--file path|--data value) [--mode merge|replace]  Import configuration
+  antilocal detect-local [--add] [--sync] [--json]    Detect local Ollama / LM Studio / vLLM / llama.cpp runtimes
+  antilocal sync-models [--dry-run] [--sync] [--json]  Fetch each provider's live model list and add new chat models to the vault
+  antilocal test-tools --provider <id> [--model id]   Verify tool-calling compatibility for a provider model
+  antilocal chatgpt <login|import-codex|status|models|pool|enable|disable|reset-cooldown|use|logout>  Manage ChatGPT accounts, pool & models
+  antilocal agy [--model <alias>] [agy args...]       Launch an isolated agy CLI session routed via AntiLocal
+  antilocal env [--shell sh|fish|powershell] [--json] Print shell exports for plain agy (no GEMINI_API_KEY)
+  antilocal sync-antigravity [--remove] [--unlock-orchestrator] [--vscode]  Sync models; optionally enable BYOM Orchestrator mode / VS Code extension routing
+  antilocal status [--json]                                      Show live gateway status & metrics (JSON)
+  antilocal check-update [--json]                                Check GitHub Releases for a newer version (no gateway needed)
+  antilocal update [--check] [--yes] [--force] [--repo owner/repo] [--json]  Self-update AntiLocal from verified GitHub Releases
+  antilocal doctor [--json] [--no-picker]                        Verify vault security, plugin version, Antigravity sync, live upstreams & the agy model picker
+  antilocal verify [--json]                                      Check that agy actually lists your BYOM models (and what to do if it does not)
+  antilocal fix [--json]                                         Check and repair what is safe to repair: service, sync, plugin, dangling fallback entries, vault permissions
+  antilocal restart-antigravity [--yes]                          Quit Antigravity normally and reopen it so it loads your models, then confirm the catalog request arrived
+  antilocal report [--print]                                     Prepare a redacted problem report you can send (nothing is sent automatically)
+  antilocal install [--sync] [--unlock-orchestrator] [--vscode]  Install background service, refresh the Studio plugin & optionally enable Orchestrator mode / VS Code extension routing
+  antilocal install-plugin [--source ./plugin]        Install AntiLocal Studio plugin (Sidecar UI, MCP, Rules, Skill)
+  antilocal uninstall [--keep-settings] [--purge]     Remove service (--purge also deletes vault, metrics & plugin)
+  antilocal mcp                                       Run read-only stdio MCP server for Antigravity
     Tools: byom_status, byom_stats, byom_routes, byom_models
 `, version.Version)
 }
@@ -181,12 +182,28 @@ func cmdServe(args []string) error {
 		}
 	}
 
-	dataDir, err := config.DefaultDataDir()
+	dataDir := filepath.Join(filepath.Dir(store.Path()), "data")
+	cleanupStaleUpdateFilesOnStartup()
+	syncInstalledPluginOnStartup()
+
+	host := cfg.Server.Host
+	if host == "" {
+		host = config.DefaultListenHost
+	}
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	port := cfg.Server.Port
+	if port == 0 {
+		port = config.DefaultListenPort
+	}
+	addr := net.JoinHostPort(host, strconv.Itoa(port))
+
+	// Bind the listener (taking over any previous AntiLocal instance so it
+	// shuts down and flushes metrics.json) BEFORE loading telemetry.
+	ln, err := listenWithAutoTakeover(addr)
 	if err != nil {
 		return err
 	}
-	cleanupStaleUpdateFilesOnStartup()
-	syncInstalledPluginOnStartup()
+
 	tel := telemetry.NewStore(dataDir)
 	srv := server.New(store, tel)
 
@@ -195,15 +212,9 @@ func cmdServe(args []string) error {
 	// non-fatal - the gateway must start even when a provider is offline.
 	go runStartupModelSync(store)
 
-	addr := srv.ListenAddr()
 	tlsCfg, certPaths, tlsErr := server.LoadDualTLSConfig(filepath.Dir(store.Path()))
 	if tlsErr != nil {
 		fmt.Fprintf(os.Stderr, "! Warning: local TLS setup skipped (%v); HTTP-only mode\n", tlsErr)
-	}
-
-	ln, err := listenWithAutoTakeover(addr)
-	if err != nil {
-		return err
 	}
 	dualLn := server.WrapDualListener(ln, tlsCfg)
 
@@ -283,10 +294,10 @@ func serveUntilSignalled(ctx context.Context, httpServer *http.Server, ln net.Li
 		flushTelemetry(tel)
 	}()
 
-	fmt.Printf("agy-byom v%s listening on http://%s\n", version.Version, addr)
-	fmt.Printf("  BYOM Studio   : Open the BYOM Studio panel in Antigravity\n")
-	fmt.Printf("  Gemini Proxy  : http://%s/v1beta/models\n", addr)
-	fmt.Printf("  Config Vault  : %s\n", vaultPath)
+	fmt.Printf("AntiLocal v%s listening on http://%s\n", version.Version, addr)
+	fmt.Printf("  AntiLocal Studio : Open the AntiLocal Studio panel in Antigravity\n")
+	fmt.Printf("  Gemini Proxy     : http://%s/v1beta/models\n", addr)
+	fmt.Printf("  Config Vault     : %s\n", vaultPath)
 
 	serveErr := httpServer.Serve(ln)
 	// Serve returns ErrServerClosed as soon as Shutdown *starts*, so returning
@@ -306,7 +317,7 @@ func serveUntilSignalled(ctx context.Context, httpServer *http.Server, ln net.Li
 func cmdSyncAntigravity(args []string) error {
 	fs := flag.NewFlagSet("sync-antigravity", flag.ExitOnError)
 	cfgPath := fs.String("config", "", "Path to config.json vault")
-	remove := fs.Bool("remove", false, "Remove agy-byom entries from settings.json")
+	remove := fs.Bool("remove", false, "Remove AntiLocal entries from settings.json")
 	unlock := fs.Bool("unlock-orchestrator", false, "Unlock Orchestrator/Executor mode for tiers whose catalog lacks it (persists to config; =false to disable)")
 	vscode := fs.Bool("vscode", false, "Also route the VS Code Antigravity extension through the gateway (persists to config; =false to disable)")
 	_ = fs.Parse(args)
@@ -327,7 +338,7 @@ func cmdSyncAntigravity(args []string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Printf("Removed agy-byom models from %s and %s (Google OAuth untouched).\n", st.SettingsPath, st.Hub.SettingsPath)
+		fmt.Printf("Removed AntiLocal models from %s and %s (Google OAuth untouched).\n", st.SettingsPath, st.Hub.SettingsPath)
 		return nil
 	}
 	if flagWasSet(fs, "unlock-orchestrator") {
@@ -434,7 +445,7 @@ func cmdStatus(args []string) error {
 	client := &http.Client{Timeout: 3 * time.Second}
 	resp, err := client.Get(base + "/api/v1/overview")
 	if err != nil {
-		return updateCLIError(*jsonOut, fmt.Errorf("gateway offline at %s (start with `agy-byom serve`): %w", base, err))
+		return updateCLIError(*jsonOut, fmt.Errorf("gateway offline at %s (start with `antilocal serve`): %w", base, err))
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
@@ -454,7 +465,7 @@ func cmdStatus(args []string) error {
 	}
 	pretty, _ := json.MarshalIndent(map[string]any{
 		"endpoint":    ov["endpoint"],
-		"ui":          "BYOM Studio plugin",
+		"ui":          "AntiLocal Studio plugin",
 		"uptimeSec":   ov["uptimeSec"],
 		"inFlight":    ov["inFlight"],
 		"health":      ov["health"],
@@ -547,14 +558,14 @@ func cmdCheckUpdate(args []string) error {
 		fmt.Println()
 		return nil
 	}
-	fmt.Printf("agy-byom v%s — up to date (latest release v%s)\n", info.CurrentVersion, info.LatestVersion)
+	fmt.Printf("antilocal v%s — up to date (latest release v%s)\n", info.CurrentVersion, info.LatestVersion)
 	return nil
 }
 
 func printCheckUpdateUsage() {
-	fmt.Print(`Usage: agy-byom check-update [--json] [--config path]
+	fmt.Print(`Usage: antilocal check-update [--json] [--config path]
 
-  Check GitHub Releases for a newer agy-byom version. The check is
+  Check GitHub Releases for a newer AntiLocal version. The check is
   standalone: it needs no running gateway and no config vault.
 
 Flags:
@@ -562,7 +573,7 @@ Flags:
   --config path     Accepted for parity with the other subcommands (unused)
 
 Environment:
-  AGY_BYOM_NO_UPDATE_CHECK=1   Disable every update check
+  ANTILOCAL_NO_UPDATE_CHECK=1   Disable every update check (legacy: AGY_BYOM_NO_UPDATE_CHECK=1)
 `)
 }
 
@@ -571,7 +582,7 @@ func cmdDoctor(args []string) error {
 	cfgPath := fs.String("config", "", "Path to config.json vault")
 	jsonOut := fs.Bool("json", false, "Emit machine-readable JSON diagnostics")
 	noPicker := fs.Bool("no-picker", false, "Skip running `agy models` to check the model picker")
-	fixFirst := fs.Bool("fix", false, "Repair what is safe to repair (like `agy-byom fix`) before diagnosing")
+	fixFirst := fs.Bool("fix", false, "Repair what is safe to repair (like `antilocal fix`) before diagnosing")
 	if stop, err := parseDiagnosticFlags(fs, args); stop {
 		if errors.Is(err, flag.ErrHelp) {
 			// The user asked for the help: print it and stop, like the
@@ -588,7 +599,7 @@ func cmdDoctor(args []string) error {
 	// combination is refused here, before any vault read, any network
 	// call and any repair.
 	if *fixFirst && *jsonOut {
-		return updateCLIError(true, errors.New("doctor --fix --json is not supported: run `agy-byom fix --json` and then `agy-byom doctor --json`"))
+		return updateCLIError(true, errors.New("doctor --fix --json is not supported: run `antilocal fix --json` and then `antilocal doctor --json`"))
 	}
 	if *fixFirst {
 		if err := cmdFix([]string{"--config", *cfgPath}); err != nil && !errors.Is(err, errSilent) {
@@ -704,8 +715,8 @@ func cmdDoctor(args []string) error {
 		return nil
 	}
 
-	fmt.Println("agy-byom Doctor Diagnostics")
-	fmt.Println("===========================")
+	fmt.Println("AntiLocal Doctor Diagnostics")
+	fmt.Println("============================")
 	fmt.Printf("[Build]            %s\n", buildLine(version.CurrentBuildInfo()))
 	fmt.Printf("[Config Vault]     %s (exists=%v, providers=%d)\n", store.Path(), store.Exists(), len(cfg.Providers))
 	if gatewayConfigPath != "" {
@@ -741,7 +752,7 @@ func cmdDoctor(args []string) error {
 	}
 
 	if gatewayOnline {
-		fmt.Printf("[Gateway]          ✓ Running at %s (UI: BYOM Studio plugin)\n", base)
+		fmt.Printf("[Gateway]          ✓ Running at %s (UI: AntiLocal Studio plugin)\n", base)
 		for _, res := range probes {
 			if ok, _ := res["ok"].(bool); ok {
 				fmt.Printf("  ✓ Probe %v/%v OK (%vms)\n", res["providerId"], res["modelId"], res["latencyMs"])
@@ -761,7 +772,7 @@ func cmdDoctor(args []string) error {
 			}
 		}
 	} else {
-		fmt.Printf("[Gateway]          ✗ Offline at %s (start with `agy-byom serve` or `agy-byom install`)\n", base)
+		fmt.Printf("[Gateway]          ✗ Offline at %s (start with `antilocal serve` or `antilocal install`)\n", base)
 	}
 	if critical {
 		return errSilent
@@ -820,7 +831,7 @@ func doctorConfigPathWarning(cliPath string, overview map[string]any, hasOvervie
 	if sameConfigPath(cliPath, gatewayPath) {
 		return gatewayPath, ""
 	}
-	return gatewayPath, fmt.Sprintf("the CLI reads %q but the running gateway reads %q: they are different vaults, so the gateway may serve a different model list - start the gateway with AGY_BYOM_CONFIG_DIR set to %q (the directory of the CLI's vault) and restart it", cliPath, gatewayPath, filepath.Dir(cliPath))
+	return gatewayPath, fmt.Sprintf("the CLI reads %q but the running gateway reads %q: they are different vaults, so the gateway may serve a different model list - start the gateway with ANTILOCAL_CONFIG_DIR set to %q (the directory of the CLI's vault) and restart it", cliPath, gatewayPath, filepath.Dir(cliPath))
 }
 
 // sameConfigPath reports whether two paths point at the same file. It
@@ -904,9 +915,9 @@ func launchAgentLines(st *antigravity.LaunchAgentStatus) []string {
 	switch {
 	case st.Loaded && !st.PlistExists:
 		lines = append(lines, fmt.Sprintf("[LaunchAgent]      ! Job is STILL loaded (%s) but its plist file is missing: %s", launchAgentState(st), st.PlistPath))
-		lines = append(lines, "  ! The job will not be restored after logout/reboot until the plist exists again (run `agy-byom install`)")
+		lines = append(lines, "  ! The job will not be restored after logout/reboot until the plist exists again (run `antilocal install`)")
 	case !st.PlistExists:
-		lines = append(lines, "[LaunchAgent]      - Not installed (gateway will not survive logout/reboot; run `agy-byom install`)")
+		lines = append(lines, "[LaunchAgent]      - Not installed (gateway will not survive logout/reboot; run `antilocal install`)")
 	case !st.Loaded:
 		detail := st.PrintError
 		if detail == "" {
@@ -1100,7 +1111,7 @@ type pluginStatus struct {
 
 func (p pluginStatus) Summary() string {
 	if !p.Installed {
-		return fmt.Sprintf("- Not installed at %s (run `agy-byom install-plugin`)", p.Path)
+		return fmt.Sprintf("- Not installed at %s (run `antilocal install-plugin`)", p.Path)
 	}
 	ver := p.InstalledVersion
 	if ver == "" {
@@ -1111,7 +1122,7 @@ func (p pluginStatus) Summary() string {
 	}
 	note := p.Note
 	if note == "" {
-		note = fmt.Sprintf("this binary ships v%s; run `agy-byom install-plugin` to refresh", p.EmbeddedVersion)
+		note = fmt.Sprintf("this binary ships v%s; run `antilocal install-plugin` to refresh", p.EmbeddedVersion)
 	}
 	return fmt.Sprintf("! %s (v%s) — %s", p.Path, ver, note)
 }
@@ -1126,7 +1137,7 @@ func installedPluginStatus() pluginStatus {
 	st.Path = installedPluginDir(home)
 	raw, err := os.ReadFile(filepath.Join(st.Path, "plugin.json"))
 	if err != nil {
-		st.Note = "run `agy-byom install-plugin` to install the BYOM Studio plugin"
+		st.Note = "run `antilocal install-plugin` to install the AntiLocal Studio plugin"
 		return st
 	}
 	st.Installed = true
@@ -1134,7 +1145,7 @@ func installedPluginStatus() pluginStatus {
 		Version string `json:"version"`
 	}
 	if json.Unmarshal(raw, &doc) != nil {
-		st.Note = "plugin.json is unreadable; run `agy-byom install-plugin` to reinstall"
+		st.Note = "plugin.json is unreadable; run `antilocal install-plugin` to reinstall"
 		return st
 	}
 	st.InstalledVersion = strings.TrimSpace(doc.Version)
@@ -1266,7 +1277,7 @@ func refreshInstalledPlugin() {
 	}
 	before := installedPluginStatus().InstalledVersion
 	if err := installPluginFrom("", dstDir); err != nil {
-		fmt.Fprintf(os.Stderr, "! Antigravity plugin refresh note: %v (run `agy-byom install-plugin` to retry)\n", err)
+		fmt.Fprintf(os.Stderr, "! Antigravity plugin refresh note: %v (run `antilocal install-plugin` to retry)\n", err)
 		return
 	}
 	after := installedPluginStatus().InstalledVersion
@@ -1302,7 +1313,7 @@ func cmdLaunchAgy(args []string) error {
 	// Quick liveness check
 	client := &http.Client{Timeout: 2 * time.Second}
 	if resp, err := client.Get(base + "/healthz"); err != nil {
-		return fmt.Errorf("agy-byom gateway is not running at %s — start it with `agy-byom serve` or `agy-byom install`", base)
+		return fmt.Errorf("AntiLocal gateway is not running at %s — start it with `antilocal serve` or `antilocal install`", base)
 	} else {
 		resp.Body.Close()
 	}
@@ -1350,13 +1361,13 @@ func agyChildEnv(base, bundlePath string) []string {
 }
 
 func printAgyUsage() {
-	fmt.Print(`Usage: agy-byom agy [--model <alias|provider/model>] [agy args...]
+	fmt.Print(`Usage: antilocal agy [--model <alias|provider/model>] [agy args...]
 
-Launch the agy CLI with its Gemini endpoint pointed at the local agy-byom
+Launch the agy CLI with its Gemini endpoint pointed at the local AntiLocal
 gateway. Global Antigravity OAuth settings are left untouched.
 
   --model <ref>   Model to use; defaults to routing.defaultModel from the vault
-  --help, -h      Show this help (agy-byom's, not agy's)
+  --help, -h      Show this help (AntiLocal's, not agy's)
   --              Pass everything after it straight to agy
 
 Any other arguments are forwarded to agy unchanged.
@@ -1403,7 +1414,7 @@ var cliBuildOrigin = version.BuildOrigin
 
 func cmdInstallPlugin(args []string) error {
 	fset := flag.NewFlagSet("install-plugin", flag.ExitOnError)
-	srcDir := fset.String("source", "", "Path to agy-byom plugin directory (default: embedded copy for release builds; ./plugin if present for source builds)")
+	srcDir := fset.String("source", "", "Path to AntiLocal plugin directory (default: embedded copy for release builds; ./plugin if present for source builds)")
 	ifInstalled := fset.Bool("if-installed", false, "Only refresh the plugin when it is already installed")
 	_ = fset.Parse(args)
 

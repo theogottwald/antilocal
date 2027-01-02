@@ -101,6 +101,7 @@ func (c *codexVersionCache) resolve() string {
 		ttl = codexVersionRemoteTTL
 	}
 	needRemote := !c.remoteInFlight &&
+		os.Getenv("ANTILOCAL_NO_UPDATE_CHECK") != "1" &&
 		os.Getenv("AGY_BYOM_NO_UPDATE_CHECK") != "1" &&
 		(c.remoteChecked.IsZero() || now.Sub(c.remoteChecked) >= ttl)
 	if needRemote {
@@ -223,7 +224,7 @@ func fetchCodexVersionFromURL(ctx context.Context, client *http.Client, url stri
 		return ""
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "agy-byom")
+	req.Header.Set("User-Agent", "antilocal")
 	resp, err := client.Do(req)
 	if err != nil {
 		return ""

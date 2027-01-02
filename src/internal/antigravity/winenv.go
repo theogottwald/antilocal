@@ -186,7 +186,7 @@ func syncWindowsUserEnv(base string, install bool) (kept []string, err error) {
 // variables kept because the user had set them, and writes nothing when no
 // change is needed.
 func syncWindowsUserEnvWithBundle(base, bundlePath string, install bool) (kept []string, err error) {
-	if os.Getenv("AGY_BYOM_NO_USER_ENV") == "1" {
+	if os.Getenv("ANTILOCAL_NO_USER_ENV") == "1" || os.Getenv("AGY_BYOM_NO_USER_ENV") == "1" {
 		install = false
 	}
 	user, err := readWinEnv(false, winEnvNames())

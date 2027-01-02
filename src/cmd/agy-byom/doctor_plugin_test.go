@@ -649,7 +649,7 @@ func TestLaunchAgyHelpNeedsNoGateway(t *testing.T) {
 		if err != nil {
 			t.Fatalf("agy %v must not require a running gateway: %v", args, err)
 		}
-		if !strings.Contains(stdout, "Usage: agy-byom agy") {
+		if !strings.Contains(stdout, "Usage: antilocal agy") {
 			t.Fatalf("agy %v did not print help: %s", args, stdout)
 		}
 	}

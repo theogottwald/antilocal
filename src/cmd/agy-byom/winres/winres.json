@@ -11,13 +11,13 @@
         "info": {
           "0409": {
             "Comments": "Independent Antigravity plugin backed by a local gateway.",
-            "CompanyName": "agy-byom contributors",
-            "FileDescription": "agy-byom antigravity plugin",
+            "CompanyName": "Theo Gottwald / SindByte",
+            "FileDescription": "AntiLocal — Local AI Gateway & Studio",
             "FileVersion": "0.0.0.0",
-            "InternalName": "agy-byom",
-            "LegalCopyright": "Copyright (c) 2026 agy-byom contributors",
-            "OriginalFilename": "agy-byom.exe",
-            "ProductName": "agy-byom",
+            "InternalName": "antilocal",
+            "LegalCopyright": "Copyright (c) 2026 Theo Gottwald (based on agy-byom, MIT)",
+            "OriginalFilename": "antilocal.exe",
+            "ProductName": "AntiLocal",
             "ProductVersion": "0.0.0"
           }
         }

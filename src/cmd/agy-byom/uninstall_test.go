@@ -565,7 +565,7 @@ func TestCmdUninstallReportsCompleteCleanup(t *testing.T) {
 	if err != nil {
 		t.Fatalf("uninstall: %v", err)
 	}
-	if !strings.Contains(stdout, "✓ Cleaned agy-byom entries from") {
+	if !strings.Contains(stdout, "✓ Cleaned AntiLocal entries from") {
 		t.Fatalf("a complete cleanup must be reported: %q", stdout)
 	}
 }
@@ -620,7 +620,7 @@ func TestCmdUninstallReportsTheRealIDECleanup(t *testing.T) {
 		if err != nil {
 			t.Fatalf("uninstall: %v", err)
 		}
-		if !strings.Contains(stdout, "✓ Cleaned agy-byom entries from") {
+		if !strings.Contains(stdout, "✓ Cleaned AntiLocal entries from") {
 			t.Fatalf("a clean IDE file must be reported as a complete cleanup: %q", stdout)
 		}
 		if strings.Contains(stdout, "!") {
@@ -636,7 +636,7 @@ func TestCmdUninstallReportsTheRealIDECleanup(t *testing.T) {
 		if err != nil {
 			t.Fatalf("uninstall: %v", err)
 		}
-		if strings.Contains(stdout, "✓ Cleaned agy-byom entries from") {
+		if strings.Contains(stdout, "✓ Cleaned AntiLocal entries from") {
 			t.Fatalf("a partial cleanup must not be reported as complete: %q", stdout)
 		}
 		if !strings.Contains(stdout, "jetski.cloudCodeUrl") {

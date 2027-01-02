@@ -147,7 +147,7 @@ function fmtUptime(sec){
 function fmtK(n){
   n = Number(n)||0;
   if (n >= 1000000) return (n/1000000).toFixed(1) + 'M';
-  if (n >= 1000) return Math.round(n/1024) + 'K';
+  if (n >= 1000) return Math.round(n/1000) + 'K';
   return String(n);
 }
 function showToast(msg, isErr){
@@ -156,6 +156,12 @@ function showToast(msg, isErr){
   el.className = 'toast show' + (isErr ? ' err' : '');
   clearTimeout(showToast._t);
   showToast._t = setTimeout(() => { el.className = 'toast'; }, 4000);
+}
+function setOnline(){
+  $('pill').className = 'pill';
+  $('pillTxt').textContent = 'Running';
+  $('btnReload').disabled = false;
+  $('btnStop').disabled = false;
 }
 function setOffline(){
   $('pill').className = 'pill off';
@@ -171,9 +177,11 @@ async function refresh(){
       fetch('/healthz', {cache:'no-store'}),
       fetch('/api/v1/overview', {cache:'no-store'})
     ]);
-    if (!hzRes.ok || !ovRes.ok) throw new Error('HTTP ' + hzRes.status);
+    if (!hzRes.ok) throw new Error('HTTP ' + hzRes.status);
+    if (!ovRes.ok) throw new Error('HTTP ' + ovRes.status);
     const hz = await hzRes.json();
     const ov = await ovRes.json();
+    if (!stopped) setOnline();
 
     $('ver').textContent = 'v' + (hz.version || ov.version || '?');
     $('addr').textContent = ov.endpoint || location.origin;
@@ -195,6 +203,11 @@ async function refresh(){
       const pct = Math.min(100, Math.max(0, Number(lc.fillPct)||0));
       $('ctxPct').textContent = pct.toFixed(1) + '%';
       $('ctxBar').style.width = pct + '%';
+    } else {
+      $('ctxModel').textContent = '--';
+      $('ctxNum').textContent = '--';
+      $('ctxPct').textContent = '0%';
+      $('ctxBar').style.width = '0%';
     }
 
     const counts = {};

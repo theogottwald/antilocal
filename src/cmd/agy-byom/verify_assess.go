@@ -100,7 +100,7 @@ func assessVerify(in verifyInput) verifyAssessment {
 	if in.GatewayOnline {
 		add("gateway", verifyPass, fmt.Sprintf("running at %s", in.GatewayBase))
 	} else {
-		add("gateway", verifyFail, fmt.Sprintf("offline at %s: start it with `agy-byom serve` or `agy-byom install`", in.GatewayBase))
+		add("gateway", verifyFail, fmt.Sprintf("offline at %s: start it with `antilocal serve` or `antilocal install`", in.GatewayBase))
 	}
 
 	// 2. The CLI settings file that feeds the Antigravity CLI picker.
@@ -111,7 +111,7 @@ func assessVerify(in verifyInput) verifyAssessment {
 	case cli.RepairBlocked:
 		add("cli-settings", verifyFail, blockedSettingsDetail(cli))
 	case len(cli.PendingKeys) > 0:
-		add("cli-settings", verifyFail, fmt.Sprintf("%d model(s) are missing from %s: run `agy-byom sync-antigravity`", len(cli.PendingKeys), cli.SettingsPath))
+		add("cli-settings", verifyFail, fmt.Sprintf("%d model(s) are missing from %s: run `antilocal sync-antigravity`", len(cli.PendingKeys), cli.SettingsPath))
 	default:
 		add("cli-settings", verifyPass, fmt.Sprintf("%d model(s) are in %s", len(cli.SyncedKeys), cli.SettingsPath))
 	}
@@ -124,7 +124,7 @@ func assessVerify(in verifyInput) verifyAssessment {
 	case hub.RepairBlocked:
 		add("hub-settings", verifyFail, blockedSettingsDetail(hub))
 	case len(hub.PendingKeys) > 0:
-		add("hub-settings", verifyFail, fmt.Sprintf("%d model(s) are missing from %s: run `agy-byom sync-antigravity`", len(hub.PendingKeys), hub.SettingsPath))
+		add("hub-settings", verifyFail, fmt.Sprintf("%d model(s) are missing from %s: run `antilocal sync-antigravity`", len(hub.PendingKeys), hub.SettingsPath))
 	default:
 		add("hub-settings", verifyPass, fmt.Sprintf("%d model(s) are in %s", len(hub.SyncedKeys), hub.SettingsPath))
 	}
@@ -139,7 +139,7 @@ func assessVerify(in verifyInput) verifyAssessment {
 	case in.Sync.DesktopHook.Installed:
 		add("desktop-hook", verifyPass, "installed ("+in.Sync.DesktopHook.EnvFile+")")
 	default:
-		add("desktop-hook", verifyFail, "the shell hook that points Antigravity at the gateway is missing: run `agy-byom install`")
+		add("desktop-hook", verifyFail, "the shell hook that points Antigravity at the gateway is missing: run `antilocal install`")
 	}
 
 	// 5. The Antigravity IDE user settings.
@@ -157,15 +157,15 @@ func assessVerify(in verifyInput) verifyAssessment {
 		// gateway: the sync removes its settings in that case.
 		add("ide-settings", verifySkipped, "nothing is configured, so the IDE does not need to point at the gateway")
 	case ide.SettingsState == antigravity.IDESettingsStateUserOverride || ide.UserOverride:
-		// The user owns the value: agy-byom keeps it, and that is a
+		// The user owns the value: AntiLocal keeps it, and that is a
 		// warning, never a failure.
-		add("ide-settings", verifyWarning, "the IDE points somewhere else on purpose ("+ideOverrideDetail(ide)+"); agy-byom keeps your value")
+		add("ide-settings", verifyWarning, "the IDE points somewhere else on purpose ("+ideOverrideDetail(ide)+"); AntiLocal keeps your value")
 	case ide.SettingsState == antigravity.IDESettingsStateMissing:
-		add("ide-settings", verifySkipped, "the Antigravity IDE has no settings.json yet: run `agy-byom sync-antigravity` to point it at the gateway")
+		add("ide-settings", verifySkipped, "the Antigravity IDE has no settings.json yet: run `antilocal sync-antigravity` to point it at the gateway")
 	case ide.SettingsState == antigravity.IDESettingsStateStateCorrupt || ide.StateCorrupt:
-		// Only agy-byom's own record of the file is broken; the file itself
+		// Only AntiLocal's own record of the file is broken; the file itself
 		// may well be fine, so we cannot say whether it is right.
-		add("ide-settings", verifyUnknown, "agy-byom does not know what it owns in the IDE settings ("+ide.Note+"): it left the file untouched")
+		add("ide-settings", verifyUnknown, "AntiLocal does not know what it owns in the IDE settings ("+ide.Note+"): it left the file untouched")
 	case ide.SettingsState == antigravity.IDESettingsStateUnreadable,
 		ide.SettingsState == antigravity.IDESettingsStateMalformed,
 		ide.RepairBlocked:
@@ -175,7 +175,7 @@ func assessVerify(in verifyInput) verifyAssessment {
 	case ide.SettingsState == "":
 		add("ide-settings", verifyUnknown, "the state of the IDE settings was not reported")
 	default:
-		add("ide-settings", verifyFail, "the IDE settings do not point at this gateway: run `agy-byom sync-antigravity`")
+		add("ide-settings", verifyFail, "the IDE settings do not point at this gateway: run `antilocal sync-antigravity`")
 	}
 
 	// 5b. On Windows the user environment takes the role of the shell hook:
@@ -187,7 +187,7 @@ func assessVerify(in verifyInput) verifyAssessment {
 		case in.Sync.DesktopHook.UserEnv:
 			add("user-environment", verifyPass, "CLOUD_CODE_URL in the user environment points at the gateway, so Antigravity started from the Start menu uses it")
 		default:
-			add("user-environment", verifyWarning, "CLOUD_CODE_URL is not set to the gateway in the user environment, so Antigravity started from the Start menu skips it (run `agy-byom sync-antigravity`)")
+			add("user-environment", verifyWarning, "CLOUD_CODE_URL is not set to the gateway in the user environment, so Antigravity started from the Start menu skips it (run `antilocal sync-antigravity`)")
 		}
 	}
 
@@ -248,9 +248,9 @@ func assessVerify(in verifyInput) verifyAssessment {
 	case in.Picker.AsTyped.Status == pickerOK && in.Picker.AsTyped.Seen > 0:
 		add("shell", verifyPass, "plain `agy` in this shell reaches the gateway")
 	case in.Picker.AsTyped.Status == pickerEmpty:
-		add("shell", verifyWarning, "plain `agy` in this shell lists no BYOM model: it does not use the gateway; start it with `agy-byom agy`")
+		add("shell", verifyWarning, "plain `agy` in this shell lists no BYOM model: it does not use the gateway; start it with `antilocal agy`")
 	case in.Picker.AsTyped.Status == pickerPartial:
-		add("shell", verifyWarning, "plain `agy` in this shell lists only some of the enabled models; start it with `agy-byom agy`")
+		add("shell", verifyWarning, "plain `agy` in this shell lists only some of the enabled models; start it with `antilocal agy`")
 	case in.Picker.AsTyped.Status == pickerError:
 		add("shell", verifyWarning, "plain `agy` in this shell could not be run, so it did not get the gateway environment")
 	default:
@@ -295,7 +295,7 @@ func ideRepairDetail(ide antigravity.IDESyncStatus) string {
 	if strings.TrimSpace(ide.Note) != "" {
 		detail += " (" + ide.Note + ")"
 	}
-	return detail + ": agy-byom will not rewrite this file automatically; fix or move it aside"
+	return detail + ": AntiLocal will not rewrite this file automatically; fix or move it aside"
 }
 
 // blockedSettingsDetail explains why a settings file cannot be repaired
@@ -305,7 +305,7 @@ func blockedSettingsDetail(st antigravity.HubSyncStatus) string {
 	if cause == "" {
 		cause = "the file could not be read"
 	}
-	return fmt.Sprintf("%s: %s; agy-byom will not rewrite that file automatically, fix it by hand or move it aside, then run `agy-byom fix` again", st.SettingsPath, cause)
+	return fmt.Sprintf("%s: %s; AntiLocal will not rewrite that file automatically, fix it by hand or move it aside, then run `antilocal fix` again", st.SettingsPath, cause)
 }
 
 // printVerifyComponents renders the assessment for humans.

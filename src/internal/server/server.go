@@ -345,8 +345,8 @@ func (s *Server) registerRoutes() {
 		if r.URL.Path == "/" {
 			writeJSON(w, http.StatusOK, map[string]any{
 				"ok":      true,
-				"service": "agy-byom",
-				"ui":      "Use the BYOM Studio plugin inside Antigravity, or open /studio in a browser",
+				"service": "antilocal",
+				"ui":      "Use the AntiLocal Studio plugin inside Antigravity, or open /studio in a browser",
 				"studio":  "/studio",
 				"health":  "/healthz",
 			})

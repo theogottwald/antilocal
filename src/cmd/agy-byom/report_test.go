@@ -63,7 +63,7 @@ func TestBuildReportOmitsPrivateData(t *testing.T) {
 
 func TestReportTitlePicksFirstUnresolved(t *testing.T) {
 	title := reportTitle(sampleReport())
-	if !strings.Contains(title, "agy-byom 1.5.6") || !strings.Contains(title, "antigravity-sync") && !strings.Contains(title, "routing-refs") {
+	if !strings.Contains(title, "AntiLocal 1.5.6") || !strings.Contains(title, "antigravity-sync") && !strings.Contains(title, "routing-refs") {
 		t.Fatalf("title = %q", title)
 	}
 }
@@ -71,7 +71,7 @@ func TestReportTitlePicksFirstUnresolved(t *testing.T) {
 func TestIssueURLRoundTripsAndStaysShort(t *testing.T) {
 	body := strings.Repeat("line of the report\n", 2000)
 	u := issueURL("title with spaces & symbols", body)
-	if !strings.HasPrefix(u, "https://github.com/minhdevtry/agy-byom/issues/new?") {
+	if !strings.HasPrefix(u, "https://github.com/theogottwald/antilocal/issues/new?") {
 		t.Fatalf("url = %q", u)
 	}
 	if len(u) > 7000 {
@@ -90,8 +90,8 @@ func TestIssueURLRoundTripsAndStaysShort(t *testing.T) {
 }
 
 func TestMailtoURL(t *testing.T) {
-	u := mailtoURL("[agy-byom][bug] x", "body text")
-	if !strings.HasPrefix(u, "mailto:minhdevtry+bug@gmail.com?") {
+	u := mailtoURL("[AntiLocal][bug] x", "body text")
+	if !strings.HasPrefix(u, "mailto:info@it-berater.org?") {
 		t.Fatalf("mailto = %q", u)
 	}
 }

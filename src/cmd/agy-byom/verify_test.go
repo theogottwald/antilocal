@@ -288,8 +288,8 @@ func TestProbeAgyPickerDiagnosis(t *testing.T) {
 	if !envGap.PlainAgyGap() || ok.PlainAgyGap() {
 		t.Fatalf("PlainAgyGap should flag only the env-gap report")
 	}
-	if !strings.Contains(envGap.Hint(), "agy-byom agy") {
-		t.Fatalf("hint should point plain-agy users at `agy-byom agy`: %q", envGap.Hint())
+	if !strings.Contains(envGap.Hint(), "antilocal agy") {
+		t.Fatalf("hint should point plain-agy users at `antilocal agy`: %q", envGap.Hint())
 	}
 	if !strings.Contains(envGap.Hint(), `GOOGLE_API_KEY="agy-byom-local"`) {
 		t.Fatalf("hint should include GOOGLE_API_KEY placeholder for BYOM Executor: %q", envGap.Hint())

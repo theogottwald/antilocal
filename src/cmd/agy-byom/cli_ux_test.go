@@ -330,7 +330,7 @@ func TestChatGPTHelpForms(t *testing.T) {
 		if err != nil {
 			t.Fatalf("chatgpt %v: %v", args, err)
 		}
-		if !strings.Contains(stdout, "Usage: agy-byom chatgpt") {
+		if !strings.Contains(stdout, "Usage: antilocal chatgpt") {
 			t.Fatalf("chatgpt %v did not print usage: %s", args, stdout)
 		}
 	}
@@ -632,7 +632,7 @@ func TestCheckUpdateHelpNeedsNoGateway(t *testing.T) {
 		if err != nil {
 			t.Fatalf("check-update %v must not fail: %v", args, err)
 		}
-		if !strings.Contains(stdout, "Usage: agy-byom check-update") {
+		if !strings.Contains(stdout, "Usage: antilocal check-update") {
 			t.Fatalf("check-update %v did not print help: %s", args, stdout)
 		}
 	}

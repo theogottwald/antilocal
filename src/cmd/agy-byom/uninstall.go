@@ -136,9 +136,9 @@ func printSyncResult(st antigravity.SyncStatus) {
 	left := ideCleanupLeftovers(st.IDE)
 	switch {
 	case st.SettingsPath != "" && left == "":
-		fmt.Printf("✓ Cleaned agy-byom entries from %s\n", st.SettingsPath)
+		fmt.Printf("✓ Cleaned AntiLocal entries from %s\n", st.SettingsPath)
 	case st.SettingsPath != "":
-		fmt.Printf("! Cleaned agy-byom entries from %s, but %s\n", st.SettingsPath, left)
+		fmt.Printf("! Cleaned AntiLocal entries from %s, but %s\n", st.SettingsPath, left)
 	case left != "":
 		fmt.Printf("! %s\n", left)
 	}
@@ -162,11 +162,11 @@ func ideCleanupLeftovers(ide antigravity.IDESyncStatus) string {
 	}
 	var left []string
 	if ide.GatewayValueLeft {
-		left = append(left, fmt.Sprintf("the Antigravity IDE settings at %s still carry a value that points at this gateway (%s); agy-byom does not own that value, so it left it as it is",
+		left = append(left, fmt.Sprintf("the Antigravity IDE settings at %s still carry a value that points at this gateway (%s); AntiLocal does not own that value, so it left it as it is",
 			ide.SettingsPath, joinLeafKeys(ide.GatewayValueKeys)))
 	}
 	if ide.UserOverride {
-		left = append(left, fmt.Sprintf("the Antigravity IDE settings at %s still carry the value you set yourself (%s) - agy-byom leaves it alone",
+		left = append(left, fmt.Sprintf("the Antigravity IDE settings at %s still carry the value you set yourself (%s) - AntiLocal leaves it alone",
 			ide.SettingsPath, joinLeafKeys(ide.UserOverrideKeys)))
 	}
 	return strings.Join(left, "; ")

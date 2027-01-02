@@ -95,7 +95,7 @@ func TestDoctorJSONReportsGatewayConfigPath(t *testing.T) {
 	}
 	// The warning must be actionable: it names both paths and says what to
 	// do about it. doctor formats paths with %q, which escapes backslashes on Windows.
-	for _, want := range []string{strconv.Quote(cfgPath), strconv.Quote(otherVault), "AGY_BYOM_CONFIG_DIR"} {
+	for _, want := range []string{strconv.Quote(cfgPath), strconv.Quote(otherVault), "ANTILOCAL_CONFIG_DIR"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("the warning must name %s so the user can act on it: %v", want, joined)
 		}

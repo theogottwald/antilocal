@@ -30,6 +30,30 @@ const (
 	maxHTTPRedirects        = 10
 )
 
+// ExpectedSignerCN and ExpectedSignerCountry pin the Windows Authenticode
+// publisher identity required for self-update binaries. Custom forks may
+// override these at link time via -ldflags.
+var (
+	ExpectedSignerCN      = "Theo Robert Gottwald"
+	ExpectedSignerCountry = "DE"
+
+	// verifyBinarySignatureFn is the test seam for binary signature checks.
+	// Production builds always run VerifyBinarySignature.
+	verifyBinarySignatureFn = VerifyBinarySignature
+)
+
+// SetBinarySignatureVerifierForTest replaces the Authenticode verifier during
+// unit tests that use synthetic non-PE payloads and returns a restore function.
+func SetBinarySignatureVerifierForTest(fn func(string) error) func() {
+	orig := verifyBinarySignatureFn
+	if fn == nil {
+		verifyBinarySignatureFn = VerifyBinarySignature
+	} else {
+		verifyBinarySignatureFn = fn
+	}
+	return func() { verifyBinarySignatureFn = orig }
+}
+
 // ApplyOptions configures StageRelease.
 type ApplyOptions struct {
 	Repo           string
@@ -172,6 +196,10 @@ func StageRelease(ctx context.Context, opts ApplyOptions) (ApplyResult, error) {
 	if err != nil {
 		return ApplyResult{}, err
 	}
+	if err := verifyBinarySignatureFn(stagedPath); err != nil {
+		_ = os.Remove(stagedPath)
+		return ApplyResult{}, fmt.Errorf("refusing untrusted update binary: %w", err)
+	}
 	res.StagedPath = stagedPath
 	return res, nil
 }
@@ -264,7 +292,7 @@ func fetchLatestRelease(ctx context.Context, client *http.Client, apiURL, curVer
 	if err != nil {
 		return githubReleasePayload{}, fmt.Errorf("build release request: %w", err)
 	}
-	req.Header.Set("User-Agent", "agy-byom/"+curVer)
+	req.Header.Set("User-Agent", "antilocal/"+curVer)
 	req.Header.Set("Accept", "application/vnd.github+json")
 
 	res, err := client.Do(req)
@@ -298,17 +326,50 @@ func selectReleaseAssets(assets []githubReleaseAsset, goos, goarch string) (asse
 	}
 	sums, ok := byName["SHA256SUMS.txt"]
 	if !ok || strings.TrimSpace(sums.BrowserDownloadURL) == "" {
-		return githubReleaseAsset{}, githubReleaseAsset{}, errors.New("release is missing SHA256SUMS.txt")
+		sums, ok = byName["SHA256.txt"]
+	}
+	if !ok || strings.TrimSpace(sums.BrowserDownloadURL) == "" {
+		return githubReleaseAsset{}, githubReleaseAsset{}, errors.New("release is missing SHA256SUMS.txt (or SHA256.txt)")
 	}
 
-	base := fmt.Sprintf("agy-byom-%s-%s", goos, goarch)
+	antiBase := fmt.Sprintf("antilocal-%s-%s", goos, goarch)
+	legacyBase := fmt.Sprintf("agy-byom-%s-%s", goos, goarch)
 	var candidates []string
 	if goos == "windows" {
-		candidates = []string{base + ".exe", base + ".zip", base + ".tar.gz", base + ".tgz"}
+		candidates = append(candidates, antiBase+".exe", antiBase+".zip", antiBase+".tar.gz", antiBase+".tgz")
+		if goarch == "amd64" {
+			candidates = append(candidates, "antilocal.exe")
+		}
 	} else {
-		candidates = []string{base, base + ".tar.gz", base + ".tgz", base + ".zip"}
+		candidates = append(candidates, antiBase, antiBase+".tar.gz", antiBase+".tgz", antiBase+".zip")
 	}
 	for _, name := range candidates {
+		if found, exists := byName[name]; exists && strings.TrimSpace(found.BrowserDownloadURL) != "" {
+			return found, sums, nil
+		}
+	}
+
+	// On Windows/amd64, also support AntiLocal-v*.zip release archives (excluding -Source-).
+	if goos == "windows" && goarch == "amd64" {
+		for _, a := range assets {
+			lower := strings.ToLower(a.Name)
+			if strings.HasPrefix(lower, "antilocal-v") &&
+				strings.HasSuffix(lower, ".zip") &&
+				!strings.Contains(lower, "-source-") &&
+				strings.TrimSpace(a.BrowserDownloadURL) != "" {
+				return a, sums, nil
+			}
+		}
+	}
+
+	// Legacy agy-byom-* asset names fallback.
+	var legacyCandidates []string
+	if goos == "windows" {
+		legacyCandidates = []string{legacyBase + ".exe", legacyBase + ".zip", legacyBase + ".tar.gz", legacyBase + ".tgz"}
+	} else {
+		legacyCandidates = []string{legacyBase, legacyBase + ".tar.gz", legacyBase + ".tgz", legacyBase + ".zip"}
+	}
+	for _, name := range legacyCandidates {
 		if found, exists := byName[name]; exists && strings.TrimSpace(found.BrowserDownloadURL) != "" {
 			return found, sums, nil
 		}
@@ -324,7 +385,7 @@ func fetchExpectedSHA256(ctx context.Context, client *http.Client, sumsURL, curV
 	if err != nil {
 		return "", fmt.Errorf("build SHA256SUMS.txt request: %w", err)
 	}
-	req.Header.Set("User-Agent", "agy-byom/"+curVer)
+	req.Header.Set("User-Agent", "antilocal/"+curVer)
 
 	res, err := client.Do(req)
 	if err != nil {
@@ -386,7 +447,7 @@ func downloadAndStageAsset(ctx context.Context, client *http.Client, asset githu
 	if err != nil {
 		return "", fmt.Errorf("build asset download request: %w", err)
 	}
-	req.Header.Set("User-Agent", "agy-byom/"+curVer)
+	req.Header.Set("User-Agent", "antilocal/"+curVer)
 
 	res, err := client.Do(req)
 	if err != nil {
@@ -405,7 +466,7 @@ func downloadAndStageAsset(ctx context.Context, client *http.Client, asset githu
 		return "", fmt.Errorf("prepare staging directory: %w", err)
 	}
 
-	dlFile, err := os.CreateTemp(stageDir, ".agy-byom-dl-*")
+	dlFile, err := os.CreateTemp(stageDir, ".antilocal-dl-*")
 	if err != nil {
 		return "", fmt.Errorf("create download temp file: %w", err)
 	}
@@ -433,9 +494,9 @@ func downloadAndStageAsset(ctx context.Context, client *http.Client, asset githu
 		return "", fmt.Errorf("checksum mismatch for %s: got %s, want %s", asset.Name, actualHex, expectedHex)
 	}
 
-	stagePattern := ".agy-byom-stage-*"
+	stagePattern := ".antilocal-stage-*"
 	if runtime.GOOS == "windows" {
-		stagePattern = ".agy-byom-stage-*.exe"
+		stagePattern = ".antilocal-stage-*.exe"
 	}
 	stagedFile, err := os.CreateTemp(stageDir, stagePattern)
 	if err != nil {
@@ -542,7 +603,7 @@ func extractBinaryFromTarGz(r io.Reader, dst io.Writer, goos, goarch string) err
 		}
 		return nil
 	}
-	return fmt.Errorf("no agy-byom executable found in tar.gz archive for %s/%s", goos, goarch)
+	return fmt.Errorf("no antilocal executable found in tar.gz archive for %s/%s", goos, goarch)
 }
 
 func extractBinaryFromZip(ra io.ReaderAt, size int64, dst io.Writer, goos, goarch string) error {
@@ -574,7 +635,7 @@ func extractBinaryFromZip(ra io.ReaderAt, size int64, dst io.Writer, goos, goarc
 		}
 		return nil
 	}
-	return fmt.Errorf("no agy-byom executable found in zip archive for %s/%s", goos, goarch)
+	return fmt.Errorf("no antilocal executable found in zip archive for %s/%s", goos, goarch)
 }
 
 func archiveEntryMatchesBinary(entryName, goos, goarch string) bool {
@@ -584,15 +645,21 @@ func archiveEntryMatchesBinary(entryName, goos, goarch string) bool {
 	}
 	base := path.Base(cleaned)
 	if goos == "windows" {
-		return base == "agy-byom.exe" || base == fmt.Sprintf("agy-byom-%s-%s.exe", goos, goarch)
+		lower := strings.ToLower(base)
+		return lower == "antilocal.exe" ||
+			lower == fmt.Sprintf("antilocal-%s-%s.exe", goos, goarch) ||
+			lower == "agy-byom.exe" ||
+			lower == fmt.Sprintf("agy-byom-%s-%s.exe", goos, goarch)
 	}
-	return base == "agy-byom" || base == fmt.Sprintf("agy-byom-%s-%s", goos, goarch)
+	return base == "antilocal" ||
+		base == fmt.Sprintf("antilocal-%s-%s", goos, goarch) ||
+		base == "agy-byom" ||
+		base == fmt.Sprintf("agy-byom-%s-%s", goos, goarch)
 }
 
 // CleanupStaleUpdateFiles best-effort removes leftover updater staging files
-// (`.agy-byom-stage-*`, `.agy-byom-copy-*`, `.agy-byom-dl-*`,
-// `.agy-byom-swap-*`) and stale `*.old` backups next to binaryPath, ignoring
-// removal or lock errors.
+// (`.antilocal-*` and legacy `.agy-byom-*`) and stale `*.old` backups next to
+// binaryPath, ignoring removal or lock errors.
 func CleanupStaleUpdateFiles(binaryPath string) {
 	trimmed := strings.TrimSpace(binaryPath)
 	if trimmed == "" {
@@ -626,7 +693,11 @@ func isStaleUpdateSibling(name, targetBase string) bool {
 	if runtime.GOOS == "windows" && strings.EqualFold(name, targetBase) {
 		return false
 	}
-	if strings.HasPrefix(name, ".agy-byom-stage-") ||
+	if strings.HasPrefix(name, ".antilocal-stage-") ||
+		strings.HasPrefix(name, ".antilocal-copy-") ||
+		strings.HasPrefix(name, ".antilocal-dl-") ||
+		strings.HasPrefix(name, ".antilocal-swap-") ||
+		strings.HasPrefix(name, ".agy-byom-stage-") ||
 		strings.HasPrefix(name, ".agy-byom-copy-") ||
 		strings.HasPrefix(name, ".agy-byom-dl-") ||
 		strings.HasPrefix(name, ".agy-byom-swap-") {
@@ -642,5 +713,6 @@ func isStaleUpdateSibling(name, targetBase string) bool {
 		}
 	}
 	lower := strings.ToLower(name)
-	return strings.HasPrefix(lower, "agy-byom") && (strings.HasSuffix(lower, ".old") || strings.Contains(lower, ".old."))
+	return (strings.HasPrefix(lower, "antilocal") || strings.HasPrefix(lower, "agy-byom")) &&
+		(strings.HasSuffix(lower, ".old") || strings.Contains(lower, ".old."))
 }

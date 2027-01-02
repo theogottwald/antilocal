@@ -1,7 +1,9 @@
 package telemetry
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -177,16 +179,18 @@ type persistedState struct {
 }
 
 type Store struct {
-	mu          sync.RWMutex
-	writeMu     sync.Mutex
-	filePath    string
-	startedAt   time.Time
-	state       persistedState
-	subscribers map[chan RequestEvent]struct{}
-	flushTimer  *time.Timer
-	dirty       bool
-	dirtySeq    uint64
-	gen         uint64
+	mu             sync.RWMutex
+	writeMu        sync.Mutex
+	filePath       string
+	startedAt      time.Time
+	state          persistedState
+	subscribers    map[chan RequestEvent]struct{}
+	flushTimer     *time.Timer
+	dirty          bool
+	dirtySeq       uint64
+	gen            uint64
+	lastWrittenGen uint64
+	lastWrittenSeq uint64
 }
 
 func NewStore(dataDir string) *Store {
@@ -445,9 +449,20 @@ func (s *Store) Flush() {
 	if stale {
 		return
 	}
-	if err := writeAtomicFile(path, data); err != nil {
+	if gen < s.lastWrittenGen || (gen == s.lastWrittenGen && seq <= s.lastWrittenSeq) {
 		return
 	}
+	if err := writeAtomicFile(path, data); err != nil {
+		fmt.Fprintf(os.Stderr, "[telemetry] warning: failed to flush %s: %v (will retry)\n", path, err)
+		s.mu.Lock()
+		if s.gen == gen {
+			s.scheduleSaveLocked()
+		}
+		s.mu.Unlock()
+		return
+	}
+	s.lastWrittenGen = gen
+	s.lastWrittenSeq = seq
 
 	s.mu.Lock()
 	if s.gen == gen && s.dirtySeq == seq {
@@ -501,11 +516,18 @@ func (s *Store) Reset() {
 	s.dirtySeq++
 	s.gen++
 	path := s.filePath
+	gen := s.gen
+	seq := s.dirtySeq
 	data, err := json.Marshal(s.state)
 	s.mu.Unlock()
 	if err == nil && path != "" {
 		s.writeMu.Lock()
-		_ = writeAtomicFile(path, data)
+		if gen > s.lastWrittenGen || (gen == s.lastWrittenGen && seq > s.lastWrittenSeq) {
+			if writeAtomicFile(path, data) == nil {
+				s.lastWrittenGen = gen
+				s.lastWrittenSeq = seq
+			}
+		}
 		s.writeMu.Unlock()
 	}
 }
@@ -792,19 +814,75 @@ func (s *Store) pruneBucketsLocked(now time.Time) {
 	}
 }
 
+func parseMetricsBytes(raw []byte) (persistedState, error) {
+	trimmed := bytes.TrimRight(raw, "\x00 \t\r\n")
+	if len(trimmed) == 0 {
+		return persistedState{}, fmt.Errorf("empty metrics payload")
+	}
+	var st persistedState
+	if err := json.Unmarshal(trimmed, &st); err != nil {
+		var recovered persistedState
+		if decErr := json.NewDecoder(bytes.NewReader(trimmed)).Decode(&recovered); decErr != nil {
+			return persistedState{}, err
+		}
+		st = recovered
+	}
+	return st, nil
+}
+
 func (s *Store) load() {
 	if s.filePath == "" {
 		return
 	}
-	raw, err := os.ReadFile(s.filePath)
-	if err != nil {
-		return
+	// Clean up any orphaned temp files left behind by interrupted atomic writes.
+	if orphans, err := filepath.Glob(filepath.Join(filepath.Dir(s.filePath), ".metrics-*.tmp")); err == nil {
+		for _, p := range orphans {
+			_ = os.Remove(p)
+		}
 	}
+
 	var st persistedState
-	if err := json.Unmarshal(raw, &st); err != nil {
-		_ = os.WriteFile(s.filePath+".bad", raw, 0o600)
-		return
+	adoptedRecovery := false
+	recoveredPath := s.filePath + ".recovered"
+	if recRaw, recErr := os.ReadFile(recoveredPath); recErr == nil {
+		if recState, recParseErr := parseMetricsBytes(recRaw); recParseErr == nil {
+			fmt.Fprintf(os.Stderr, "[telemetry] adopted staged recovery file %s (totalRequests=%d)\n", recoveredPath, recState.TotalRequests)
+			st = recState
+			adoptedRecovery = true
+			_ = os.Remove(recoveredPath)
+		} else {
+			fmt.Fprintf(os.Stderr, "[telemetry] warning: staged recovery file %s failed to parse: %v\n", recoveredPath, recParseErr)
+		}
 	}
+
+	if !adoptedRecovery {
+		raw, err := os.ReadFile(s.filePath)
+		if err != nil {
+			return
+		}
+
+		var parseErr error
+		st, parseErr = parseMetricsBytes(raw)
+		if parseErr != nil {
+			badPath := fmt.Sprintf("%s.bad.%d", s.filePath, time.Now().Unix())
+			_ = os.WriteFile(badPath, raw, 0o600)
+			fmt.Fprintf(os.Stderr, "[telemetry] warning: failed to parse %s (%v); saved corrupt copy to %s\n", s.filePath, parseErr, badPath)
+
+			bakPath := s.filePath + ".bak"
+			bakRaw, bakErr := os.ReadFile(bakPath)
+			if bakErr != nil {
+				return
+			}
+			bakState, bakParseErr := parseMetricsBytes(bakRaw)
+			if bakParseErr != nil {
+				fmt.Fprintf(os.Stderr, "[telemetry] warning: backup %s also failed to parse: %v\n", bakPath, bakParseErr)
+				return
+			}
+			fmt.Fprintf(os.Stderr, "[telemetry] recovered metrics from backup %s (totalRequests=%d)\n", bakPath, bakState.TotalRequests)
+			st = bakState
+		}
+	}
+
 	sanitizeEstimatedCosts(&st)
 	if st.ByModel == nil {
 		st.ByModel = make(map[string]*ModelStats)
@@ -832,6 +910,13 @@ func (s *Store) load() {
 		st.Daily = make(map[string]*TimeBucket)
 	}
 	s.state = st
+
+	if cleanData, err := json.Marshal(s.state); err == nil {
+		if adoptedRecovery {
+			_ = writeAtomicFile(s.filePath, cleanData)
+		}
+		_ = writeAtomicFile(s.filePath+".bak", cleanData)
+	}
 }
 
 func writeAtomicFile(filePath string, data []byte) error {
@@ -868,9 +953,23 @@ func writeAtomicFile(filePath string, data []byte) error {
 		_ = os.Remove(tmpName)
 		return cerr
 	}
-	if err := os.Rename(tmpName, filePath); err != nil {
-		_ = os.Remove(tmpName)
-		return err
+	var renameErr error
+	backoffs := []time.Duration{
+		25 * time.Millisecond,
+		50 * time.Millisecond,
+		100 * time.Millisecond,
+		200 * time.Millisecond,
 	}
-	return nil
+	for attempt := 0; ; attempt++ {
+		renameErr = os.Rename(tmpName, filePath)
+		if renameErr == nil {
+			return nil
+		}
+		if runtime.GOOS != "windows" || attempt >= len(backoffs) {
+			break
+		}
+		time.Sleep(backoffs[attempt])
+	}
+	_ = os.Remove(tmpName)
+	return renameErr
 }

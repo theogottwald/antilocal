@@ -1,6 +1,6 @@
 # Third-Party Notices & Attribution
 
-**AntiLocal v1.0.0** is a hardened, audited, local-only distribution and MIT-licensed fork built on top of **agy-byom**.
+**AntiLocal v1.5.16** is a hardened, audited, independent MIT-licensed fork built on top of **agy-byom**.
 
 ## Upstream Project
 
@@ -9,7 +9,7 @@
 - **Pinned Base Commit:** `13d29ea0917df84116f0edd4fcc2cc2305e253b4` (v1.5.13)
 - **License:** MIT License (`Copyright (c) 2026 agy-byom contributors`)
 
-## SindByte Software Modifications (`AntiLocal v1.0.0`)
+## SindByte Software Modifications (`AntiLocal v1.5.16`)
 
 1. **Dynamic `Autodetect Model` Slot (`src/internal/server/autodetect.go`, `autodetect_test.go`, `server.go`, `cloudcode.go`, `proxy.go`):**
    - Live-probes `http://127.0.0.1:8080/v1/models` (plus `/slots` and `/props` fallback) to detect the single currently loaded local model and its active context window (`max_model_len`, `meta.n_ctx`, `n_ctx`, defaulting to `262144` / 256K if omitted) and tool-calling capability.

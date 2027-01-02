@@ -22,8 +22,8 @@ import (
 // describes: strictly opt-in.
 
 const (
-	issueNewURL = "https://github.com/minhdevtry/agy-byom/issues/new"
-	bugMailTo   = "minhdevtry+bug@gmail.com"
+	issueNewURL = "https://github.com/theogottwald/antilocal/issues/new"
+	bugMailTo   = "info@it-berater.org"
 )
 
 type reportProvider struct {
@@ -77,18 +77,18 @@ func reportTitle(in reportInput) string {
 			break
 		}
 	}
-	return fmt.Sprintf("[bug] agy-byom %s (%s/%s): %s", in.Version, in.OS, in.Arch, problem)
+	return fmt.Sprintf("[bug] AntiLocal %s (%s/%s): %s", in.Version, in.OS, in.Arch, problem)
 }
 
 func buildReport(in reportInput) string {
 	var b strings.Builder
 	w := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
-	w("# agy-byom report")
+	w("# AntiLocal report")
 	w("")
-	w("_Prepared locally by `agy-byom report`. Nothing in this report was sent automatically. Read it, remove anything you do not want to share, then send it._")
+	w("_Prepared locally by `antilocal report`. Nothing in this report was sent automatically. Read it, remove anything you do not want to share, then send it._")
 	w("")
 	w("## Environment")
-	w("- agy-byom %s (%s)", in.Version, in.Origin)
+	w("- AntiLocal %s (%s)", in.Version, in.Origin)
 	w("- OS: %s/%s", in.OS, in.Arch)
 	if in.AgyVersion != "" {
 		w("- agy CLI: %s", redactText(in.AgyVersion, in.Home))
@@ -241,13 +241,13 @@ func cmdReport(args []string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	path := filepath.Join(dir, "agy-byom-report-"+time.Now().UTC().Format("20060102T150405")+".md")
+	path := filepath.Join(dir, "antilocal-report-"+time.Now().UTC().Format("20060102T150405")+".md")
 	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
 		return err
 	}
 	title := reportTitle(in)
-	fmt.Println("agy-byom report")
-	fmt.Println("===============")
+	fmt.Println("AntiLocal report")
+	fmt.Println("================")
 	fmt.Printf("Saved: %s\n", path)
 	fmt.Println("Nothing was sent. Provider names, URLs, model IDs, keys, e-mail addresses and your home path are left out. Open the file and check it first.")
 	fmt.Println("\nTo send it to the maintainer, pick one:")

@@ -542,3 +542,102 @@ func TestBackgroundGuardDoesNotPolluteBySubagent(t *testing.T) {
 		t.Fatalf("legacy backfill polluted BySubagent with background-guard: %+v", reloaded.BySubagent)
 	}
 }
+
+func TestLoadHandlesTrailingNULBytes(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir)
+	s.Record(RequestEvent{
+		ID:           "req_nul_1",
+		ProviderID:   "minimax",
+		ModelID:      "MiniMax-M4",
+		ModelRef:     "minimax/MiniMax-M4",
+		StatusCode:   200,
+		LatencyMs:    150,
+		InputTokens:  300,
+		OutputTokens: 120,
+	})
+	s.Flush()
+
+	path := filepath.Join(dir, "metrics.json")
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read metrics.json: %v", err)
+	}
+	padded := append(raw, make([]byte, 512)...) // trailing \x00 NUL bytes
+	if err := os.WriteFile(path, padded, 0o600); err != nil {
+		t.Fatalf("write padded metrics.json: %v", err)
+	}
+
+	reloaded := NewStore(dir)
+	sum := reloaded.Summary(10)
+	if sum.TotalRequests != 1 || sum.TotalInputTokens != 300 || sum.TotalOutputTokens != 120 {
+		t.Fatalf("expected metrics with trailing NULs to load cleanly, got %+v", sum)
+	}
+	if _, err := os.Stat(path + ".bak"); err != nil {
+		t.Fatalf("expected .bak file to be refreshed on clean load: %v", err)
+	}
+}
+
+func TestLoadFallsBackToBackupWhenCorrupt(t *testing.T) {
+	dir := t.TempDir()
+	s := NewStore(dir)
+	for i := 0; i < 3; i++ {
+		s.Record(RequestEvent{
+			ID:           fmt.Sprintf("req_bak_%d", i),
+			ProviderID:   "openai",
+			ModelID:      "gpt-6-luna",
+			ModelRef:     "openai/gpt-6-luna",
+			StatusCode:   200,
+			InputTokens:  100,
+			OutputTokens: 50,
+		})
+	}
+	s.Flush()
+
+	// Trigger a clean load so metrics.json.bak is created.
+	_ = NewStore(dir)
+
+	path := filepath.Join(dir, "metrics.json")
+	if _, err := os.Stat(path + ".bak"); err != nil {
+		t.Fatalf("expected metrics.json.bak to exist: %v", err)
+	}
+
+	// Corrupt primary metrics.json completely.
+	if err := os.WriteFile(path, []byte("{{{not valid json at all"), 0o600); err != nil {
+		t.Fatalf("corrupt metrics.json: %v", err)
+	}
+
+	reloaded := NewStore(dir)
+	sum := reloaded.Summary(10)
+	if sum.TotalRequests != 3 || sum.TotalInputTokens != 300 {
+		t.Fatalf("expected fallback to metrics.json.bak with 3 requests, got %+v", sum)
+	}
+
+	badMatches, err := filepath.Glob(path + ".bad.*")
+	if err != nil || len(badMatches) != 1 {
+		t.Fatalf("expected timestamped metrics.json.bad.<unix> file, got %v (err=%v)", badMatches, err)
+	}
+}
+
+func TestLoadCleansUpOrphanedTempFiles(t *testing.T) {
+	dir := t.TempDir()
+	orphan1 := filepath.Join(dir, ".metrics-12345.tmp")
+	orphan2 := filepath.Join(dir, ".metrics-abcdef.tmp")
+	keep := filepath.Join(dir, "other.tmp")
+	for _, p := range []string{orphan1, orphan2, keep} {
+		if err := os.WriteFile(p, []byte("stale"), 0o600); err != nil {
+			t.Fatalf("create %s: %v", p, err)
+		}
+	}
+
+	_ = NewStore(dir)
+
+	for _, p := range []string{orphan1, orphan2} {
+		if _, err := os.Stat(p); !os.IsNotExist(err) {
+			t.Fatalf("expected orphan %s to be removed, stat err=%v", p, err)
+		}
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Fatalf("expected unrelated file %s to remain, err=%v", keep, err)
+	}
+}

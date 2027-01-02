@@ -184,7 +184,7 @@ func TestEndToEndGeminiToAnthropicProxyAndUI(t *testing.T) {
 	}
 	rootBody, _ := io.ReadAll(rootRes.Body)
 	rootRes.Body.Close()
-	if !strings.Contains(string(rootBody), "agy-byom") {
+	if !strings.Contains(string(rootBody), "antilocal") {
 		t.Fatalf("expected service JSON on /, got %s", rootBody)
 	}
 	uiRes, err := http.Get(ts.URL + "/ui/")

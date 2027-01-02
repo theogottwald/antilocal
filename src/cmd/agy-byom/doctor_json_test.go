@@ -70,7 +70,7 @@ func TestDoctorRejectsFixWithJSON(t *testing.T) {
 			if ok || message == "" {
 				t.Fatalf("the JSON error object must carry the failure: ok=%v message=%q", ok, message)
 			}
-			if !strings.Contains(message, "agy-byom fix --json") || !strings.Contains(message, "agy-byom doctor --json") {
+			if !strings.Contains(message, "antilocal fix --json") || !strings.Contains(message, "antilocal doctor --json") {
 				t.Fatalf("the error must tell the user what to run: %q", message)
 			}
 			if stderr != "" {

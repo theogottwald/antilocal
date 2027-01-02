@@ -20,7 +20,7 @@ import (
 )
 
 func testRawAssetName() string {
-	name := fmt.Sprintf("agy-byom-%s-%s", runtime.GOOS, runtime.GOARCH)
+	name := fmt.Sprintf("antilocal-%s-%s", runtime.GOOS, runtime.GOARCH)
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
@@ -78,7 +78,13 @@ func sha256Hex(data []byte) string {
 	return hex.EncodeToString(h[:])
 }
 
+func withStubSignatureCheck(t *testing.T) {
+	t.Helper()
+	t.Cleanup(SetBinarySignatureVerifierForTest(func(string) error { return nil }))
+}
+
 func TestStageReleaseRawBinaryAndSwap(t *testing.T) {
+	withStubSignatureCheck(t)
 	assetName := testRawAssetName()
 	payload := []byte("#!/bin/sh\necho v9.9.9\n")
 	sums := sha256Hex(payload) + "  " + assetName + "\n"
@@ -175,10 +181,11 @@ func TestStageReleaseRawBinaryAndSwap(t *testing.T) {
 }
 
 func TestStageReleaseArchivesAndCustomRepoWarning(t *testing.T) {
-	baseName := fmt.Sprintf("agy-byom-%s-%s", runtime.GOOS, runtime.GOARCH)
-	binEntry := "agy-byom"
+	withStubSignatureCheck(t)
+	baseName := fmt.Sprintf("antilocal-%s-%s", runtime.GOOS, runtime.GOARCH)
+	binEntry := "antilocal"
 	if runtime.GOOS == "windows" {
-		binEntry = "agy-byom.exe"
+		binEntry = "antilocal.exe"
 	}
 	binBytes := []byte("extracted-executable-bytes")
 
@@ -252,6 +259,7 @@ func TestStageReleaseArchivesAndCustomRepoWarning(t *testing.T) {
 }
 
 func TestStageReleaseUpToDateAndForce(t *testing.T) {
+	withStubSignatureCheck(t)
 	assetName := testRawAssetName()
 	payload := []byte("forced-binary")
 	sums := sha256Hex(payload) + "  " + assetName + "\n"
@@ -454,21 +462,27 @@ func TestHardenedUpdateClientStripsCredentialsOnCrossOriginRedirect(t *testing.T
 
 func TestCleanupStaleUpdateFiles(t *testing.T) {
 	dir := t.TempDir()
-	target := filepath.Join(dir, "agy-byom.exe")
+	target := filepath.Join(dir, "antilocal.exe")
 	keepFiles := []string{
-		"agy-byom.exe",
+		"antilocal.exe",
 		"config.json",
 		"other-tool.old",
 	}
 	staleFiles := []string{
+		".antilocal-stage-12345",
+		".antilocal-stage-67890.exe",
+		".antilocal-copy-11111.exe",
+		".antilocal-dl-22222",
+		".antilocal-swap-33333",
 		".agy-byom-stage-12345",
 		".agy-byom-stage-67890.exe",
 		".agy-byom-copy-11111.exe",
 		".agy-byom-dl-22222",
 		".agy-byom-swap-33333",
+		"antilocal.exe.old",
+		"antilocal.exe.old.1700000000000",
+		"antilocal.old",
 		"agy-byom.exe.old",
-		"agy-byom.exe.old.1700000000000",
-		"agy-byom.old",
 		"agy-byom.old.20261209",
 	}
 	for _, name := range append(keepFiles, staleFiles...) {
@@ -477,7 +491,7 @@ func TestCleanupStaleUpdateFiles(t *testing.T) {
 		}
 	}
 	// Directories matching stale prefixes must not be removed.
-	staleDir := filepath.Join(dir, ".agy-byom-stage-dir")
+	staleDir := filepath.Join(dir, ".antilocal-stage-dir")
 	if err := os.Mkdir(staleDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -500,5 +514,87 @@ func TestCleanupStaleUpdateFiles(t *testing.T) {
 
 	// Empty path and missing directories must be safe no-ops.
 	CleanupStaleUpdateFiles("")
-	CleanupStaleUpdateFiles(filepath.Join(dir, "nonexistent", "agy-byom"))
+	CleanupStaleUpdateFiles(filepath.Join(dir, "nonexistent", "antilocal"))
+}
+
+func TestSelectReleaseAssetsAntiLocalAndSHA256Fallback(t *testing.T) {
+	assets := []githubReleaseAsset{
+		{Name: "AntiLocal-v1.6.1-Source-Code.zip", BrowserDownloadURL: "https://example.test/source.zip"},
+		{Name: "AntiLocal-v1.6.1-Windows.zip", BrowserDownloadURL: "https://example.test/win.zip"},
+		{Name: "SHA256.txt", BrowserDownloadURL: "https://example.test/SHA256.txt"},
+	}
+	asset, sums, err := selectReleaseAssets(assets, "windows", "amd64")
+	if err != nil {
+		t.Fatalf("selectReleaseAssets: %v", err)
+	}
+	if asset.Name != "AntiLocal-v1.6.1-Windows.zip" {
+		t.Fatalf("selected asset = %q, want AntiLocal-v1.6.1-Windows.zip", asset.Name)
+	}
+	if sums.Name != "SHA256.txt" {
+		t.Fatalf("selected sums = %q, want SHA256.txt", sums.Name)
+	}
+
+	// Prefer antilocal.exe over AntiLocal-v*.zip on windows/amd64, and SHA256SUMS.txt over SHA256.txt.
+	assets2 := append(assets,
+		githubReleaseAsset{Name: "antilocal.exe", BrowserDownloadURL: "https://example.test/antilocal.exe"},
+		githubReleaseAsset{Name: "SHA256SUMS.txt", BrowserDownloadURL: "https://example.test/SHA256SUMS.txt"},
+	)
+	asset2, sums2, err := selectReleaseAssets(assets2, "windows", "amd64")
+	if err != nil {
+		t.Fatalf("selectReleaseAssets2: %v", err)
+	}
+	if asset2.Name != "antilocal.exe" {
+		t.Fatalf("selected asset2 = %q, want antilocal.exe", asset2.Name)
+	}
+	if sums2.Name != "SHA256SUMS.txt" {
+		t.Fatalf("selected sums2 = %q, want SHA256SUMS.txt", sums2.Name)
+	}
+}
+
+func TestStageReleaseRejectsUntrustedBinaryAndCleansUp(t *testing.T) {
+	t.Cleanup(SetBinarySignatureVerifierForTest(func(string) error {
+		return fmt.Errorf("authenticode verification rejected binary (untrusted publisher)")
+	}))
+
+	assetName := testRawAssetName()
+	payload := []byte("unsigned-malware-payload")
+	sums := sha256Hex(payload) + "  " + assetName + "\n"
+
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/repos/" + DefaultUpdateRepo + "/releases/latest":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"tag_name": "v9.9.9",
+				"html_url": "https://example.test/releases/v9.9.9",
+				"assets": []map[string]any{
+					{"name": assetName, "browser_download_url": srv.URL + "/dl/" + assetName, "size": len(payload)},
+					{"name": "SHA256.txt", "browser_download_url": srv.URL + "/dl/SHA256.txt", "size": len(sums)},
+				},
+			})
+		case "/dl/" + assetName:
+			_, _ = w.Write(payload)
+		case "/dl/SHA256.txt":
+			_, _ = w.Write([]byte(sums))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	dir := t.TempDir()
+	target := filepath.Join(dir, "antilocal.exe")
+	_, err := StageRelease(context.Background(), ApplyOptions{
+		CurrentVersion: "1.5.16",
+		TargetBinary:   target,
+		Client:         srv.Client(),
+		APIBaseURL:     srv.URL,
+	})
+	if err == nil || !strings.Contains(err.Error(), "refusing untrusted update binary") {
+		t.Fatalf("expected untrusted update binary rejection, got: %v", err)
+	}
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 0 {
+		t.Fatalf("expected untrusted staged file to be deleted, found %d leftover entries in %s", len(entries), dir)
+	}
 }

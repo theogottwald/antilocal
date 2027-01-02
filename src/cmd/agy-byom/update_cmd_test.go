@@ -27,6 +27,7 @@ func withUpdateTestSeams(t *testing.T, apiBase string) {
 	origAPI := updateAPIBaseURL
 	origStdin := updateStdin
 	origStage := stageReleaseFn
+	origVerify := verifyBinarySignatureFn
 	origDetach := startDetachedFn
 	origWait := waitForPIDExitFn
 	origSwap := swapBinaryFn
@@ -35,10 +36,14 @@ func withUpdateTestSeams(t *testing.T, apiBase string) {
 	origExe := osExecutable
 
 	updateAPIBaseURL = apiBase
+	verifyBinarySignatureFn = func(string) error { return nil }
+	restoreVersionVerify := version.SetBinarySignatureVerifierForTest(func(string) error { return nil })
 	t.Cleanup(func() {
+		restoreVersionVerify()
 		updateAPIBaseURL = origAPI
 		updateStdin = origStdin
 		stageReleaseFn = origStage
+		verifyBinarySignatureFn = origVerify
 		startDetachedFn = origDetach
 		waitForPIDExitFn = origWait
 		swapBinaryFn = origSwap
@@ -56,7 +61,7 @@ func TestUpdateUsageAndHelp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("printUsage: %v", err)
 	}
-	if !strings.Contains(stdout, "agy-byom update") {
+	if !strings.Contains(stdout, "antilocal update") {
 		t.Fatalf("usage missing update command: %s", stdout)
 	}
 	if strings.Contains(stdout, "_finish-update") {
@@ -68,7 +73,7 @@ func TestUpdateUsageAndHelp(t *testing.T) {
 		if err != nil {
 			t.Fatalf("cmdUpdate(%v): %v", args, err)
 		}
-		if !strings.Contains(out, "Usage: agy-byom update") {
+		if !strings.Contains(out, "Usage: antilocal update") {
 			t.Fatalf("cmdUpdate(%v) missing usage text: %s", args, out)
 		}
 	}
